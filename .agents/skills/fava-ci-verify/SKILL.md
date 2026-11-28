@@ -11,6 +11,11 @@ invent missing feature artifacts or validation evidence.
 1. Confirm the assigned scope, active feature directory and lifecycle stage.
    Read its approved spec, available plan/tasks and decision log. Work in small
    task batches. Never alter an approved requirements contract during implementation.
+   Run `python3 tools/github/preflight.py --network` before Cloud GitHub work;
+   use the capability report and operation routes described in
+   `docs/process/github-cloud-commits.md`. Supply the current session connector
+   tool inventory when available. Recheck blocked capabilities after an approved
+   environment change; tool exposure and read access do not prove write permission.
 2. Run `python3 .github/checks/sdd.py`, validator fixtures, commit-builder tests
    and `python3 .github/checks/tooling.py`. For spec changes use
    `$speckit-checklist`; for planning use `$speckit-analyze` once its prerequisites
@@ -68,6 +73,10 @@ invent missing feature artifacts or validation evidence.
    distinguish success, failure, cancellation, missing check and intentional
    native skip. Read failing steps/logs and relevant artifacts; never rely on an
    older green SHA or a skipped job as native test evidence.
+   For native jobs, use `tools/sdd/native_evidence.py` and the retrieval procedure
+   in `docs/process/ci-and-agent-verification.md`. Its structured result handles
+   log fallback requests and test-count extraction. Bind it to the freshly
+   inspected head/run/attempt; it does not replace review or integration gates.
 8. On failure, diagnose actual logs, make a scoped fix, rerun applicable local
    checks, publish another verified GraphQL commit on the same branch, verify
    the new SHA and monitor its CI. Allow at most **three automatic correction
