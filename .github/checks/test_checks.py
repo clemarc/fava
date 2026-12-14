@@ -98,6 +98,23 @@ class RepositoryTests(unittest.TestCase):
         return self.git('rev-parse', 'HEAD')
     def validate(self, base=None): return sdd.validate_repo(self.root, base)
 
+    def test_issue_delivery_pr_and_owner_merge(self):
+        self.put('.specify/memory/constitution.md', '**Version**: 4.0.0 | fixture')
+        base = self.commit('process')
+        self.git('checkout', '-qb', 'issue/12')
+        self.put('Fava/Demo.swift', '// synthetic')
+        self.git('add', '.')
+        self.git('-c', 'commit.gpgsign=false', 'commit', '-qm', 'Demo\n\nIssue: #12')
+        self.assertEqual([], sdd.validate_repo(self.root, base, context=('main', 'issue/12')))
+        self.assertTrue(sdd.validate_repo(self.root, base, context=('main', 'issue/13')))
+        self.git('checkout', '-qb', 'fixture-main', base)
+        self.git('-c', 'commit.gpgsign=false', 'merge', '--no-ff', '-qm',
+                 'Merge fixture\n\nIssue: #12', 'issue/12')
+        self.assertEqual([], sdd.validate_repo(self.root, base, context=('main', None)))
+        self.put('docs/note.md', 'mixed')
+        self.commit('process')
+        self.assertTrue(sdd.validate_repo(self.root, base, context=('main', None)))
+
     def test_future_directories_and_parent_validation(self):
         self.assertEqual(self.validate(), [])
         self.put('specs/demo-01-read/spec.md', SPEC)

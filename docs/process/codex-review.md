@@ -1,3 +1,5 @@
+> After 4.0.0 adoption, [issue delivery](issue-delivery.md) replaces milestone, tracker and product trailer instructions. Keep signing, CI, independent review and human merge controls.
+
 # Codex review timing and bounded recovery
 
 ## Where custom review instructions live
@@ -12,7 +14,6 @@ root; directory-specific rules may live in a nested `AGENTS.md`.
 | Root `AGENTS.md`, **Code Review Rules** | Automatically discovered repository review guidance and the explicit pointer to the detailed procedure |
 | `.agents/skills/fava-review/SKILL.md` | Detailed review procedure, roles, evidence and reporting; referenced by `AGENTS.md` rather than assumed to load automatically in GitHub |
 | [Codex review settings](https://chatgpt.com/settings/code-review) | Connect/enable the repository and configure automatic reviews, personal preferences and review triggers |
-| `.codex/config.toml` | Local Codex client configuration; Fava currently uses it for MCP setup, not as the GitHub review-instruction entry point |
 
 To change what Codex checks, edit the applicable `AGENTS.md` rules or their linked
 procedure through a reviewed tooling PR. No additional review-instruction TOML

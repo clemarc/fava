@@ -1,3 +1,5 @@
+> After 4.0.0 adoption, [issue delivery](issue-delivery.md) replaces milestone, tracker and product trailer instructions. Keep signing, CI, independent review and human merge controls.
+
 # Verified GitHub commits from Codex Cloud
 
 Fava requires verified commit signatures. Codex Cloud must publish commits with

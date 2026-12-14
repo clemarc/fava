@@ -1,3 +1,5 @@
+> Historical after 4.0.0 adoption. Use [issue delivery](issue-delivery.md) for new work. No Linear operations or R3.5 resumption.
+
 # Linear CLI integration
 
 Fava uses the community [schpet/linear-cli](https://github.com/schpet/linear-cli)

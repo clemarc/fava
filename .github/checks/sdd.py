@@ -1,5 +1,6 @@
 """Offline Fava SDD gates. Validation never rewrites repository artifacts."""
 import argparse
+import os
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -203,7 +204,57 @@ def validate_commit(message, paths, read):
     return errors
 
 
-def validate_repo(root, base=None, head='HEAD', message=None, preparation_pr=None, preparation_opened_at=None):
+def issue_context():
+    """Read the Actions event, never a PR-supplied file in the checkout."""
+    event = os.environ.get('GITHUB_EVENT_NAME')
+    if event == 'pull_request':
+        payload = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+        pr = payload['pull_request']
+        return pr['base']['ref'], pr['head']['ref']
+    if event == 'push' and os.environ.get('GITHUB_REF') == 'refs/heads/main':
+        return 'main', None
+    return None, None
+
+
+def issue_errors(issue, target, branch, adopted, commits):
+    errors = []
+    if not adopted or target != 'main' or branch not in (None, 'issue/' + issue):
+        errors.append('issue delivery requires adopted main and a matching issue branch')
+    for sha, message, paths in commits:
+        if trailers(message) != {'Issue': ['#' + issue]}:
+            errors.append(f'{sha}: expected only Issue: #{issue} as terminal trailer')
+        for path in paths:
+            if not path.startswith(('Fava/', 'FavaTests/', 'FavaUITests/', 'Fava.xcodeproj/')):
+                errors.append(f'{sha}: issue delivery cannot change {path}')
+    return errors
+
+
+def issue_range(root, base, head, revisions, context):
+    target, branch = context
+    match = re.fullmatch(r'issue/([1-9][0-9]*)', branch or '')
+    issue = match[1] if match else None
+    messages = [(sha, git(root, 'show', '-s', '--format=%B', sha)) for sha in revisions]
+    if not issue and not any('Issue' in trailers(m) for _, m in messages):
+        return None
+    if not issue:
+        values = trailers(git(root, 'show', '-s', '--format=%B', head)).get('Issue', [])
+        number = re.fullmatch(r'#([1-9][0-9]*)', values[0]) if len(values) == 1 else None
+        if not number:
+            return ['missing or invalid issue reference on head']
+        issue = number[1]
+    try:
+        policy = git(root, 'show', f'{base}:.specify/memory/constitution.md')
+    except subprocess.CalledProcessError:
+        policy = ''
+    commits = []
+    for sha, message in messages:
+        changed = git(root, 'diff-tree', '--no-renames', '--no-commit-id', '-r',
+                      '--name-only', '-z', sha + '^1', sha).strip(chr(0))
+        commits.append((sha, message, changed.split(chr(0))))
+    return issue_errors(issue, target, branch, '**Version**: 4.0.0 |' in policy, commits)
+
+
+def validate_repo(root, base=None, head='HEAD', message=None, preparation_pr=None, preparation_opened_at=None, context=(None, None)):
     errors = []
     if not (root / 'specs').is_dir(): return ['missing specs/ directory']
     if not (root / '.specify/memory/constitution.md').is_file(): errors.append('missing .specify/memory/constitution.md')
@@ -330,7 +381,11 @@ def validate_repo(root, base=None, head='HEAD', message=None, preparation_pr=Non
                     try: git(root, 'cat-file', '-e', f'{base}:{p}')
                     except subprocess.CalledProcessError: errors.append(f'{p}: implementation must follow a merged specification and planning PR')
         # Source work requires an already approved breakdown in the base.
-        for sha in git(root, 'rev-list', '--reverse', f'{base}..{head}').splitlines():
+        revisions = git(root, 'rev-list', '--reverse', f'{base}..{head}').splitlines()
+        issue_result = issue_range(root, base, head, revisions, context)
+        if issue_result is not None:
+            return errors + issue_result
+        for sha in revisions:
             # A merge records integration relative to its first parent; comparing
             # every parent incorrectly attributes target-only changes to the task.
             parents = git(root, 'show', '-s', '--format=%P', sha).split()
@@ -384,7 +439,7 @@ def main():
     parser.add_argument('--preparation-pr', type=int, help='actual PR number from trusted Actions context')
     parser.add_argument('--preparation-opened-at', help='actual PR created_at from trusted Actions context')
     args = parser.parse_args()
-    errors = validate_repo(args.root, args.base, args.head, args.message_file, args.preparation_pr, args.preparation_opened_at)
+    errors = validate_repo(args.root, args.base, args.head, args.message_file, args.preparation_pr, args.preparation_opened_at, issue_context())
     for error in errors: print('ERROR:', error)
     if not errors: print('SDD quality passed (roadmap slices may precede feature specifications).')
     raise SystemExit(bool(errors))
