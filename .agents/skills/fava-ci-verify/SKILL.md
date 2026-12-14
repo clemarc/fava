@@ -3,6 +3,8 @@ name: fava-ci-verify
 description: Verify and deliver a scoped Fava change from Codex Cloud through signed GitHub commits, a pull request and the latest applicable CI checks, with lifecycle-specific destinations and no main merge.
 ---
 
+For issue PRs follow `docs/process/issue-delivery.md` and `AGENTS.md`. Verify the approved issue, complete diff, signed history, current CI, independent review and device results. The lifecycle and mapping instructions below apply only to historical SDD work. Keep shared safety checks. No Linear operations.
+
 Read `AGENTS.md`, `.specify/memory/constitution.md`,
 `docs/process/sdd-playbook.md` and `docs/process/ci-and-agent-verification.md`.
 Use the latter for commands, onboarding, rulesets and troubleshooting; do not
@@ -99,13 +101,3 @@ invent missing feature artifacts or validation evidence.
     for that destination. Until those checks run, report post-merge verification
     as pending. A green PR head does not establish a green owner merge. This
     phase grants no authority to merge main or preparation PRs.
-
-Linear is optional progress projection, never a CI dependency. For authorized
-cloud operations read `.agents/skills/linear-cli/SKILL.md` and
-`docs/process/linear-integration.md`; use the pinned project-local CLI and injected
-LINEAR_API_KEY, never native MCP or a second API client. Use
-`tools/sdd/linear_projection.py` for dry-run and explicitly authorized
-milestone projection with stable keys and verification. Never claim status
-updates without actual evidence. Git owns task completion; record partial/pending
-results. No new synchronization service or tracker CI dependency. Never expose
-credentials or health data.

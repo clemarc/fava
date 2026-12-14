@@ -1,5 +1,4 @@
 """Security guard regressions using synthetic fixtures only."""
-import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -15,10 +14,6 @@ class ToolingTests(unittest.TestCase):
         self.put('AGENTS.md', 'Fixture guidance\n')
         self.put('.agents/skills/fava-ci-verify/SKILL.md',
                  '---\nname: fava-ci-verify\ndescription: Fixture skill\n---\n')
-        dependencies = {'@schpet/linear-cli': '3.0.0'}
-        self.put('package.json', json.dumps({'devDependencies': dependencies}))
-        self.put('package-lock.json', json.dumps({
-            'packages': {'': {'devDependencies': dependencies}}}))
 
     def put(self, name, text):
         path = self.root / name

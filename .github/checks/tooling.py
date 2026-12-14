@@ -1,5 +1,4 @@
 """Validate local skill discovery, guidance links and public-repository guardrails."""
-import json
 from pathlib import Path
 import re
 
@@ -22,9 +21,6 @@ def validate(root):
             if not action.startswith('./') and not re.search(r'@[0-9a-f]{40}$', action): errors.append(f'{path}: pin action {action} to a full SHA')
         if 'pull_request_target' in text or 'secrets:' in text: errors.append(f'{path}: privileged PR/secrets configuration needs separate review')
         if 'contents: read' not in text: errors.append(f'{path}: declare read-only contents permission')
-    lock = json.loads((root / 'package-lock.json').read_text())
-    if lock['packages']['']['devDependencies']['@schpet/linear-cli'] != json.loads((root / 'package.json').read_text())['devDependencies']['@schpet/linear-cli']:
-        errors.append('Linear CLI package pin differs from lockfile')
     # Narrow high-confidence guards; review remains mandatory for private health data.
     for path in root.rglob('*'):
         if not path.is_file() or any(part in {'.git', 'node_modules', '__pycache__', 'artifacts'} for part in path.parts): continue

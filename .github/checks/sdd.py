@@ -1,5 +1,6 @@
 """Offline Fava SDD gates. Validation never rewrites repository artifacts."""
 import argparse
+import os
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -203,7 +204,101 @@ def validate_commit(message, paths, read):
     return errors
 
 
-def validate_repo(root, base=None, head='HEAD', message=None, preparation_pr=None, preparation_opened_at=None):
+def issue_context():
+    """Read the Actions event, never a PR-supplied file in the checkout."""
+    event = os.environ.get('GITHUB_EVENT_NAME')
+    if event == 'pull_request':
+        payload = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+        pr = payload['pull_request']
+        return pr['base']['ref'], pr['head']['ref']
+    if event == 'push' and os.environ.get('GITHUB_REF') == 'refs/heads/main':
+        return 'main', None
+    return None, None
+
+
+def issue_errors(issue, target, branch, adopted, commits):
+    errors = []
+    if not adopted or target != 'main' or branch not in (None, 'issue/' + issue):
+        errors.append('issue delivery requires adopted main and a matching issue branch')
+    for sha, message, paths in commits:
+        if trailers(message) != {'Issue': ['#' + issue]}:
+            errors.append(f'{sha}: expected only Issue: #{issue} as terminal trailer')
+        for path in paths:
+            if not path.startswith(('Fava/', 'FavaTests/', 'FavaUITests/', 'Fava.xcodeproj/')):
+                errors.append(f'{sha}: issue delivery cannot change {path}')
+    return errors
+
+
+def issue_adopted(root, base):
+    try:
+        policy = git(root, 'show', f'{base}:.specify/memory/constitution.md')
+    except subprocess.CalledProcessError:
+        policy = ''
+    return '**Version**: 4.0.0 |' in policy
+
+
+def issue_parent(root, base, parents):
+    # Compare a main update against the imported tree. Earlier issue commits
+    # are still checked individually, as are any conflict resolutions.
+    if base and len(parents) == 2:
+        try:
+            git(root, 'merge-base', '--is-ancestor', parents[1], base)
+            return parents[1]
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 1:
+                raise
+    return parents[0]
+
+
+def staged_errors(root, base, message, context):
+    text = message.read_text()
+    paths = git(root, 'diff', '--cached', '--no-renames', '--name-only', '-z').rstrip(chr(0)).split(chr(0))
+    target, branch = context
+    if context == (None, None):
+        target = 'main'
+        branch = git(root, 'branch', '--show-current').strip()
+    match = re.fullmatch(r'issue/([1-9][0-9]*)', branch or '')
+    if match:
+        if base:
+            pending = git(root, 'rev-parse', '--git-path', 'MERGE_HEAD').strip()
+            merge_file = root / pending
+            if merge_file.is_file():
+                parent = issue_parent(root, base, ['HEAD', *merge_file.read_text().splitlines()])
+                paths = git(root, 'diff', '--cached', '--no-renames', '--name-only',
+                            '-z', parent).rstrip(chr(0)).split(chr(0))
+        return issue_errors(match[1], target, branch, issue_adopted(root, base or 'HEAD'),
+                            [('staged', text, paths)])
+    if 'Issue' in trailers(text):
+        return ['staged Issue trailer requires a matching issue branch']
+    return validate_commit(text, paths, lambda p: git(root, 'show', ':' + p))
+
+
+def issue_range(root, base, head, revisions, context):
+    target, branch = context
+    match = re.fullmatch(r'issue/([1-9][0-9]*)', branch or '')
+    issue = match[1] if match else None
+    messages = [(sha, git(root, 'show', '-s', '--format=%B', sha)) for sha in revisions]
+    if not issue and not any('Issue' in trailers(m) for _, m in messages):
+        return None
+    if not issue:
+        values = trailers(git(root, 'show', '-s', '--format=%B', head)).get('Issue', [])
+        number = re.fullmatch(r'#([1-9][0-9]*)', values[0]) if len(values) == 1 else None
+        if not number:
+            return ['missing or invalid issue reference on head']
+        issue = number[1]
+    commits = []
+    for sha, message in messages:
+        parents = git(root, 'show', '-s', '--format=%P', sha).split()
+        if not parents:
+            return ['issue delivery requires existing main ancestry']
+        parent = issue_parent(root, base, parents)
+        changed = git(root, 'diff-tree', '--no-renames', '--no-commit-id', '-r',
+                      '--name-only', '-z', parent, sha).strip(chr(0))
+        commits.append((sha, message, changed.split(chr(0))))
+    return issue_errors(issue, target, branch, issue_adopted(root, base), commits)
+
+
+def validate_repo(root, base=None, head='HEAD', message=None, preparation_pr=None, preparation_opened_at=None, context=(None, None)):
     errors = []
     if not (root / 'specs').is_dir(): return ['missing specs/ directory']
     if not (root / '.specify/memory/constitution.md').is_file(): errors.append('missing .specify/memory/constitution.md')
@@ -300,6 +395,8 @@ def validate_repo(root, base=None, head='HEAD', message=None, preparation_pr=Non
                 try: old_log = git(root, 'show', f'{base}:{key}/decision-log.md')
                 except subprocess.CalledProcessError: old_log = ''
                 if old_log and (not (directory / 'decision-log.md').exists() or not (directory / 'decision-log.md').read_text().startswith(old_log)): errors.append(f'{key}: decision-log.md must remain append-only')
+    if message:
+        errors += staged_errors(root, base, message, context)
     if base:
         if preparation_pr:
             from ledger import preparation_round_errors
@@ -330,7 +427,11 @@ def validate_repo(root, base=None, head='HEAD', message=None, preparation_pr=Non
                     try: git(root, 'cat-file', '-e', f'{base}:{p}')
                     except subprocess.CalledProcessError: errors.append(f'{p}: implementation must follow a merged specification and planning PR')
         # Source work requires an already approved breakdown in the base.
-        for sha in git(root, 'rev-list', '--reverse', f'{base}..{head}').splitlines():
+        revisions = git(root, 'rev-list', '--reverse', f'{base}..{head}').splitlines()
+        issue_result = issue_range(root, base, head, revisions, context)
+        if issue_result is not None:
+            return errors + issue_result
+        for sha in revisions:
             # A merge records integration relative to its first parent; comparing
             # every parent incorrectly attributes target-only changes to the task.
             parents = git(root, 'show', '-s', '--format=%P', sha).split()
@@ -369,9 +470,6 @@ def validate_repo(root, base=None, head='HEAD', message=None, preparation_pr=Non
             from reconciliation import commit_message
             message_text = commit_message(root, base, head, sha, git)
             errors += [f'commit {sha[:12]}: {e}' for e in validate_commit(message_text, paths, read)]
-    if message:
-        paths = git(root, 'diff', '--cached', '--name-only').splitlines()
-        errors += validate_commit(message.read_text(), paths, lambda p: git(root, 'show', ':' + p))
     return errors
 
 
@@ -383,8 +481,18 @@ def main():
     parser.add_argument('--message-file', type=Path, help='validate pending message against staged paths')
     parser.add_argument('--preparation-pr', type=int, help='actual PR number from trusted Actions context')
     parser.add_argument('--preparation-opened-at', help='actual PR created_at from trusted Actions context')
+    parser.add_argument('--issue-branch', help='inspected PR head branch for local detached merge checks')
     args = parser.parse_args()
-    errors = validate_repo(args.root, args.base, args.head, args.message_file, args.preparation_pr, args.preparation_opened_at)
+    context = issue_context()
+    if args.issue_branch:
+        if os.environ.get('GITHUB_ACTIONS') or git(args.root, 'branch', '--show-current').strip():
+            parser.error('--issue-branch is only allowed in detached local checks')
+        context = ('main', args.issue_branch)
+    elif not os.environ.get('GITHUB_ACTIONS') and args.base:
+        branch = git(args.root, 'branch', '--show-current').strip()
+        if branch.startswith('issue/'):
+            context = ('main', branch)
+    errors = validate_repo(args.root, args.base, args.head, args.message_file, args.preparation_pr, args.preparation_opened_at, context)
     for error in errors: print('ERROR:', error)
     if not errors: print('SDD quality passed (roadmap slices may precede feature specifications).')
     raise SystemExit(bool(errors))

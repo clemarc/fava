@@ -3,6 +3,8 @@ name: fava-milestone-implement
 description: Coordinate implementation of an owner-prepared Fava milestone from its ID, resuming durable Git/GitHub state and gated task PR integration; leave main for the owner.
 ---
 
+Historical only after 4.0.0 adoption. Do not execute this procedure. No Linear operations.
+
 # Implement a milestone
 
 Input: `$fava-milestone-implement R3.5` (case and surrounding whitespace normalize).

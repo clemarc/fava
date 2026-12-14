@@ -15,6 +15,8 @@ See docs/process/ci-and-agent-verification.md#owner-merge-message-handoff. -->
 
 <!-- Replace the final placeholder with the actual merge trailers for the FULL
 target-to-PR-head diff. Validate the entire raw description as a merge body.
+Issue delivery after adoption: replace the entire placeholder with Issue: #123
+using the actual issue number. Link approval, test cases and device results above.
 Non-feature: exactly one documented SDD-Type (process, tooling, etc.).
 Non-source preparation/checkpoint: SDD-Type: planning, retaining task mappings
 where applicable. Application source/test task or final merges: replace SDD-Type

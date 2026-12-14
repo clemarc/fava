@@ -1,3 +1,5 @@
+> Historical after 4.0.0 adoption. Use [issue delivery](issue-delivery.md) for new work. No Linear operations or R3.5 resumption.
+
 # Owner-started milestone delivery
 
 This policy is proposed until the owner reviews and merges the governance PR to

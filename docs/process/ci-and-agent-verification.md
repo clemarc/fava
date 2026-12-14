@@ -1,3 +1,5 @@
+> After 4.0.0 adoption, [issue delivery](issue-delivery.md) replaces milestone, tracker and product trailer instructions. Keep signing, CI, independent review and human merge controls.
+
 # CI and agent verification
 
 Fava's public GitHub Free repository delivers through lifecycle-scoped PRs
@@ -198,6 +200,11 @@ git -C "$MERGE_CHECK" read-tree --reset -u "$PR_HEAD"
 python3 "$MERGE_CHECK/.github/checks/sdd.py" --root "$MERGE_CHECK" \
   --message-file "$MESSAGE"
 ```
+
+For issue delivery, add `--issue-branch issue/123` to that detached validation
+command using the actual inspected PR branch and verify the target is main.
+For staged commits run on the matching issue branch. Actions always uses the
+actual event context.
 
 Run this only in the newly created isolated worktree, never the working checkout.
 The staged paths now cover the full merge delta and staged spec/task reads use
@@ -427,16 +434,7 @@ setup; verify checks first and let the owner apply these exact settings. Workflo
 changes themselves remain subject to owner review; aggregate logic cannot secure
 an adversarial edit to its own workflow without that review.
 
-## Linear and public security boundary
-
-Reuse the pinned project-local Linear CLI and companion skill; see
-[Linear integration](linear-integration.md). Preserve local MCP configuration.
-Project → epic, milestone → roadmap slice, parent issue → story, sub-issue → task;
-repository keys (feature/TNNN, feature/USN) identify projected work. SDD v2 adds
-a tested pinned-CLI projection helper; actual upsert/verification runs in the
-owner-started Cloud tasks. No second GraphQL client or synchronization service
-is introduced. This governance task performs no tracker mutations. LINEAR_API_KEY is for authorized cloud CLI
-operations only and never a CI dependency or Actions secret.
+## Public security boundary
 
 Public source/history/PRs/logs/artifacts require synthetic fixtures only, no real
 HealthKit exports and no credentials. No environment dumps, debug headers,
@@ -456,7 +454,6 @@ public hosted runners are free; prioritize native reliability over minute saving
 | Missing/cancelled CI | Inspect the latest SHA/run, Actions permissions and YAML; ci-required must remain unsatisfied until resolved |
 | API authentication/permission error | Check safe runtime readiness and actual HTTP error, existing credential/workflow permission; no new token fallback |
 | expectedHeadOid mismatch/timeout | Re-read branch head and reconcile/fetch before a new request; avoid duplicate writes |
-| Linear outage | Report projection pending; keep SDD/native CI independent |
 
 Deferred: initial real native run and R1 acceptance, iPad CI expansion, dependency
 cache if justified, full secret scanning, broader semantic/path analysis and reviewed community

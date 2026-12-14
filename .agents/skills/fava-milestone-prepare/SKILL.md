@@ -3,6 +3,8 @@ name: fava-milestone-prepare
 description: Prepare an approved Fava roadmap milestone in a fresh owner-started Codex Cloud task using only its ID, with signed planning PR and safe resume.
 ---
 
+Historical only after 4.0.0 adoption. Do not execute this procedure. No Linear operations.
+
 # Prepare a milestone
 
 Input: one milestone ID, for example `$fava-milestone-prepare R3.5` or `r3.5`.

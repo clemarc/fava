@@ -1,5 +1,37 @@
 # Fava Constitution
 
+## 4.0.0 — Issue-led delivery
+
+Effective only after signed owner adoption on main and a successful main run.
+Until then 3.0.0 governs, including this amendment. Repeated planning, projection
+and checkpoint reconciliation duplicate the work of approving a small change.
+This MAJOR amendment changes requirements authority and integration policy.
+
+- GitHub Issues alone governs new product scope. Preserve the owner-approved
+  text and acceptance cases in a dated comment. Obtain new approval for changes.
+  Git preserves code, append-only decisions in docs/decisions and prior contracts.
+  Cite any affected contract and explicit supersessions. No Linear operations.
+- Follow docs/process/issue-delivery.md. One agent, test-first slices and one
+  PR are the default. No required Spec Kit artifacts, task projection, milestone
+  integration, ledgers or FR mappings for this path. Governance stays separate.
+- Retain native SwiftUI, local-first HealthKit authority, minimal permissions,
+  synthetic-only public data, justified dependencies, signed commits and protected
+  main. Require current deterministic CI, independent Codex review, resolved
+  findings and human owner acceptance and merge. Never auto-merge. Applicable
+  HealthKit behavior requires physical iPhone and iPad acceptance.
+- Discontinue R3.5 at 9b677bf07addf0ba5923be2d403452ec5b156739 with acceptance
+  incomplete. Preserve the branch and evidence. No further checkpoints, projection,
+  reconciliation or automatic completion. Only a separately approved issue and
+  reviewed PR may bring a subset to main. R1–R3 device checks remain open.
+- The rules below retain their original force for historical validation, including
+  review policy at integration. For new work this section overrides conflicting
+  legacy instructions throughout the repository. Preserve the amendment procedure
+  under Governance, signing, verification, escalation and owner authority.
+
+**Version**: 4.0.0 | **Ratified**: 2026-10-05 | **Last Amended**: 2026-12-14
+
+## Historical policy through 3.0.0
+
 ## Core Principles
 
 ### I. Flow-Forward
@@ -204,4 +236,4 @@ records, counters, requirements or task history are migrated. Same-head request
 retries are bounded separately and cannot establish completion. This amendment
 is not active merely because its proposal exists in a PR head.
 
-**Version**: 3.0.0 | **Ratified**: 2026-10-05 | **Last Amended**: 2026-10-22
+**Historical version**: 3.0.0 | **Ratified**: 2026-10-05 | **Last Amended**: 2026-10-22

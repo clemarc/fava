@@ -3,6 +3,8 @@ name: fava-review
 description: Review a Fava change against approved scope, valid workflows, regression coverage and actual evidence; Codex is the required reviewer and the coordinator records verification and finding dispositions.
 ---
 
+For issue PRs follow `docs/process/issue-delivery.md` and `AGENTS.md`. Verify the approved issue, complete diff, signed history, current CI, independent review and device results. The lifecycle and mapping instructions below apply only to historical SDD work. Keep shared safety checks. No Linear operations.
+
 # Review a change
 
 Input: PR number or explicit head and target revisions, lifecycle stage and task

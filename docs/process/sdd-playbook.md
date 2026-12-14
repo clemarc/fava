@@ -1,3 +1,5 @@
+> Historical after 4.0.0 adoption. Use [issue delivery](issue-delivery.md) for new work. No Linear operations or R3.5 resumption.
+
 # Spec-Driven Delivery Playbook
 
 Fava uses Spec Kit 1.0.13 and Codex, with Git authoritative and Linear a one-way
