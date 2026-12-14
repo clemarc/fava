@@ -201,6 +201,11 @@ python3 "$MERGE_CHECK/.github/checks/sdd.py" --root "$MERGE_CHECK" \
   --message-file "$MESSAGE"
 ```
 
+For issue delivery, add `--issue-branch issue/123` to that detached validation
+command using the actual inspected PR branch and verify the target is main.
+For staged commits run on the matching issue branch. Actions always uses the
+actual event context.
+
 Run this only in the newly created isolated worktree, never the working checkout.
 The staged paths now cover the full merge delta and staged spec/task reads use
 the reviewed head's artifacts. Keep the worktree for inspection; remove it after
