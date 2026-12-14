@@ -126,6 +126,27 @@ class RepositoryTests(unittest.TestCase):
         self.commit('process')
         self.assertTrue(sdd.validate_repo(self.root, base, context=('main', None)))
 
+    def test_issue_update_from_main_excludes_only_approved_paths(self):
+        self.put('.specify/memory/constitution.md', '**Version**: 4.0.0 | fixture')
+        start = self.commit('process')
+        self.put('docs/note.md', 'approved')
+        base = self.commit('process')
+        self.git('checkout', '-qb', 'issue/12', start)
+        self.put('Fava/Demo.swift', '// synthetic')
+        self.git('add', '.')
+        self.git('-c', 'commit.gpgsign=false', 'commit', '-qm', 'Demo\n\nIssue: #12')
+        self.git('merge', '--no-commit', '--no-ff', base)
+        message = self.root / 'message'
+        message.write_text('Update\n\nIssue: #12')
+        context = ('main', 'issue/12')
+        self.assertEqual([], sdd.validate_repo(self.root, base, message=message, context=context))
+        self.git('-c', 'commit.gpgsign=false', 'commit', '-qF', str(message))
+        self.assertEqual([], sdd.validate_repo(self.root, base, context=context))
+        self.put('docs/note.md', 'unapproved resolution')
+        self.git('add', 'docs/note.md')
+        self.git('-c', 'commit.gpgsign=false', 'commit', '--amend', '--no-edit', '-q')
+        self.assertTrue(sdd.validate_repo(self.root, base, context=context))
+
     def test_future_directories_and_parent_validation(self):
         self.assertEqual(self.validate(), [])
         self.put('specs/demo-01-read/spec.md', SPEC)

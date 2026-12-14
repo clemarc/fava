@@ -10,7 +10,11 @@ Use after constitution 4.0.0 adoption and successful main CI.
    public-behavior test, implement the smallest passing change, then refactor.
    Limit product PRs to Fava/, FavaTests/, FavaUITests/ and the Xcode project.
    Record durable decisions in separate documentation PRs. Never mix changes
-   to policy, legacy specs or tooling with product work.
+   to policy, legacy specs or tooling with product work. If main advances,
+   preserve signed history. For a signed update merge use the same issue trailer
+   and pass the verified current main SHA as `--base` during staged validation.
+   Cloud's single-parent publisher cannot create a merge. Leave that update to
+   the owner or publish a fresh signed issue branch from updated main.
 3. End each product commit and owner merge body with a blank line followed by
    exactly `Issue: #123` using the actual number. Use a non-closing reference.
    Keep governance commits and merges on their existing SDD-Type trailers.

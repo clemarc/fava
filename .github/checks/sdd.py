@@ -237,6 +237,19 @@ def issue_adopted(root, base):
     return '**Version**: 4.0.0 |' in policy
 
 
+def issue_parent(root, base, parents):
+    # Compare a main update against the imported tree. Earlier issue commits
+    # are still checked individually, as are any conflict resolutions.
+    if base and len(parents) == 2:
+        try:
+            git(root, 'merge-base', '--is-ancestor', parents[1], base)
+            return parents[1]
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 1:
+                raise
+    return parents[0]
+
+
 def staged_errors(root, base, message, context):
     text = message.read_text()
     paths = git(root, 'diff', '--cached', '--no-renames', '--name-only', '-z').rstrip(chr(0)).split(chr(0))
@@ -246,6 +259,13 @@ def staged_errors(root, base, message, context):
         branch = git(root, 'branch', '--show-current').strip()
     match = re.fullmatch(r'issue/([1-9][0-9]*)', branch or '')
     if match:
+        if base:
+            pending = git(root, 'rev-parse', '--git-path', 'MERGE_HEAD').strip()
+            merge_file = root / pending
+            if merge_file.is_file():
+                parent = issue_parent(root, base, ['HEAD', *merge_file.read_text().splitlines()])
+                paths = git(root, 'diff', '--cached', '--no-renames', '--name-only',
+                            '-z', parent).rstrip(chr(0)).split(chr(0))
         return issue_errors(match[1], target, branch, issue_adopted(root, base or 'HEAD'),
                             [('staged', text, paths)])
     if 'Issue' in trailers(text):
@@ -268,8 +288,12 @@ def issue_range(root, base, head, revisions, context):
         issue = number[1]
     commits = []
     for sha, message in messages:
+        parents = git(root, 'show', '-s', '--format=%P', sha).split()
+        if not parents:
+            return ['issue delivery requires existing main ancestry']
+        parent = issue_parent(root, base, parents)
         changed = git(root, 'diff-tree', '--no-renames', '--no-commit-id', '-r',
-                      '--name-only', '-z', sha + '^1', sha).strip(chr(0))
+                      '--name-only', '-z', parent, sha).strip(chr(0))
         commits.append((sha, message, changed.split(chr(0))))
     return issue_errors(issue, target, branch, issue_adopted(root, base), commits)
 
