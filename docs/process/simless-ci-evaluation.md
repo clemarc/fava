@@ -11,7 +11,7 @@ All times are seconds on fresh `macos-26` hosted runners with Xcode 26.6, exclud
 | | Current native, one job per device | Native, booting while compiling | Simless, both sizes in one job |
 |---|---|---|---|
 | Samples | 48 jobs, 2026-10-22 to 12-15 | 2, iPhone only | 3 |
-| Build and setup | iPhone 20, iPad 18 | 224, 224 | 193, 208, 198 |
+| Build and setup | iPhone 20, iPad 18 | 224, 224 | 186, 208, 198 |
 | Simulator boot and install | iPhone 287, iPad 245 | in tests | none |
 | Unit tests | under 1 | in tests | 3, 3, 3 |
 | UI tests, iPhone | 538 (472 to 842) | 565, 567 | 203, 218, 190 |
@@ -24,7 +24,7 @@ All times are seconds on fresh `macos-26` hosted runners with Xcode 26.6, exclud
 Native figures are medians with the range in brackets. The slower job of each native pair took a median of 16.8 minutes.
 
 - The five-minute target was missed. Setup and unit tests take about 3.4 minutes. One UI size brings the script to 6.5 to 7.1 minutes (estimate: measured total minus the iPad pass) and both sizes to 9.2 to 9.9 minutes.
-- Compiling Simless takes 112 to 135 seconds of every cold run. A cached build could bring one size to about 4.4 to 4.9 minutes. This is an estimate, and the cache was not tested.
+- Compiling Simless takes 112 to 135 seconds of every cold run. A cached build could bring one size to about 4.4 to 4.9 minutes. With #53's larger suite the same estimate is 8.4 minutes. The cache was not tested.
 - On a warm runner after a one-line edit, setup fell to 14 seconds and the iPhone UI pass took 169 to 178 seconds. Hosted CI never starts warm, so this applies only to a developer's Mac.
 - Booting the simulator while compiling did not help. Compilation rose from about 20 to 224 seconds and the job took about as long as today's.
 - On [#53's suite](https://github.com/clemarc/fava/actions/runs/51016052027/job/157519143430) of 75 unit and 24 UI tests at `b93d6f1`, the Simless script took 972 seconds for both sizes. No native job finished on that branch, for the reasons under Bottlenecks.
