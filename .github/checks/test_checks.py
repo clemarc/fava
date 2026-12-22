@@ -68,6 +68,8 @@ class FeatureTests(unittest.TestCase):
         for wrong in [message.replace('T003', 'T099'), message.replace('FR-002', 'FR-999'), message.replace('Implements:', 'Not-Implements:'), 'feat: reader']:
             self.assertTrue(sdd.validate_commit(wrong, ['Fava/Reader.swift'], read))
         self.assertEqual(sdd.validate_commit('chore: workflow\n\nSDD-Type: tooling', ['.github/workflows/a.yml'], read), [])
+        self.assertEqual(sdd.validate_commit('docs: terms\n\nSDD-Type: process', ['GLOSSARY.md', 'docs/agents/domain.md'], read), [])
+        self.assertTrue(sdd.validate_commit('docs: terms\n\nSDD-Type: process', ['Fava/GLOSSARY.md'], read))
         self.assertTrue(sdd.validate_commit('chore: workflow\n\nSDD-Type: tooling', ['Fava/Reader.swift'], read))
         self.assertTrue(sdd.validate_commit('chore: spec\n\nSDD-Type: tooling', ['specs/demo-01-read/spec.md'], read))
         self.assertTrue(sdd.validate_commit('chore: workflow\n\nSDD-Type: imaginary', ['README.md'], read))
@@ -254,6 +256,8 @@ class NativeAndAggregateTests(unittest.TestCase):
         project = ['Fava.xcodeproj/project.pbxproj']
         self.assertEqual(native.classify(['README.md'], []), 'onboarding')
         self.assertEqual(native.classify(['docs/a.md'], project), 'documentation')
+        self.assertEqual(native.classify(['GLOSSARY.md', 'docs/agents/domain.md'], project), 'documentation')
+        self.assertEqual(native.classify(['Fava/GLOSSARY.md'], project), 'required')
         for path in ['Fava/App.swift', '.github/checks/native.py', 'Fava/Info.plist', 'Fava/Assets.xcassets/a.json']:
             self.assertEqual(native.classify([path], project), 'required')
         with self.assertRaises(ValueError): native.classify(['Fava/App.swift'], [])

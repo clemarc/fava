@@ -1,0 +1,26 @@
+---
+name: prototype
+description: Build a throwaway prototype to answer a design question. Use when the user wants to sanity-check whether a state model or logic feels right, or explore what a UI should look like.
+---
+
+# Prototype
+
+A prototype is **throwaway code that answers a question**. The question decides the shape.
+
+## Pick a branch
+
+Identify which question is being answered, using the user's prompt, the surrounding code, or by asking if the user is around:
+
+- **"Does this logic / state model feel right?"** → read [LOGIC.md](LOGIC.md).
+- **"What should this look like?"** → read [UI.md](UI.md).
+
+The two branches produce very different artifacts, so getting this wrong wastes the whole prototype. If the question is genuinely ambiguous and the user isn't reachable, default to whichever branch better matches the surrounding code (a backend module → logic; a page or component → UI) and state the assumption at the top of the prototype.
+
+## Rules that apply to both
+
+1. **Throwaway from day one, and clearly marked as such.** Keep it out of `Fava/`, `FavaTests/`, `FavaUITests/`, the Xcode project and every product PR. Write it to a temporary directory outside the repository and name it as a prototype. Use invented runs only, never real HealthKit data.
+2. **Trivial to run.** Both kinds are a single HTML file the user double-clicks, with no CDN or other download. That works from Linux Cloud, which cannot run SwiftUI. HTML can settle layout, hierarchy and flow; it proves nothing about native controls, VoiceOver, Dynamic Type or HealthKit. When the question depends on those, say that it needs SwiftUI on a Mac. Either way, no thinking required to start it.
+3. **No persistence by default.** State lives in memory. Persistence is the thing the prototype is _checking_, not something it should depend on. If the question explicitly involves a database, hit a scratch DB or a local file with a clear "PROTOTYPE, wipe me" name.
+4. **Skip the polish.** No tests, no error handling beyond what makes the prototype _runnable_, no abstractions. The point is to learn something fast.
+5. **Surface the state.** After every action (logic) or on every variant switch (UI), print or render the full relevant state so the user can see what changed.
+6. **Capture it when done.** State the question, the verdict and the chosen option so `$to-spec` can carry them into the issue, and give the owner the file. Product code comes later, test-first, from an approved issue. Commit the prototype only if the owner asks to keep it: a signed commit on a `prototype/<slug>` branch, with no PR.
