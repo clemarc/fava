@@ -15,9 +15,10 @@ Use after constitution 4.0.0 adoption and successful main CI.
    and pass the verified current main SHA as `--base` during staged validation.
    Cloud's single-parent publisher cannot create a merge. Leave that update to
    the owner or publish a fresh signed issue branch from updated main.
-3. End each product commit and owner merge body with a blank line followed by
-   exactly `Issue: #123` using the actual number. Use a non-closing reference.
-   Keep governance commits and merges on their existing SDD-Type trailers.
+3. End each product commit with a blank line followed by exactly `Issue: #123`
+   using the actual number. Use a non-closing reference. Governance commits keep
+   their `SDD-Type` trailer. The owner's merge to main needs no trailer:
+   [CI uses the PR head's](ci-and-agent-verification.md#owner-merge-message-handoff).
    Use [signed publication](github-cloud-commits.md). Check identity, parent,
    branch, full tree and verified signature for every introduced commit.
 4. Link the approved issue and cases, changes, risks, test evidence and missing
