@@ -77,6 +77,13 @@ class Verdict(unittest.TestCase):
         self.assertFalse(extra['ok']); self.assertEqual(extra['unexpected'], ['FavaTests/RunTests/testThree'])
 
 
+class Workflow(unittest.TestCase):
+    def test_runs_only_when_started_by_hand(self):
+        text = (Path(__file__).resolve().parents[1] / 'workflows/simless-spike.yml').read_text()
+        self.assertIn('\non:\n  workflow_dispatch:\npermissions:\n', text)
+        self.assertNotIn('pull_request', text)
+
+
 class Output(unittest.TestCase):
     def test_first_failure_is_recognised(self):
         for line in ['  FavaUITests/RunLibraryUITests/testA: RunLibraryUITests.swift:12: XCTAssertTrue failed',

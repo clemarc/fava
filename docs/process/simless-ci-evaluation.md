@@ -1,6 +1,6 @@
 # Simless CI evaluation
 
-Do not adopt Simless as a CI gate or as the routine feedback layer. It missed two of six deliberate faults that the iPhone simulator caught, fails one correct test on main's source and missed the five-minute target. Adopt option D instead: run the full native suite when a PR leaves draft, run iPhone build and unit tests while it is a draft, and skip the repeat run after an identical merge. Estimated saving on Fava's past pushes: 48 to 63% of macOS minutes.
+Do not adopt Simless as a CI gate or as the routine feedback layer. It missed two of six deliberate faults that the iPhone simulator caught, fails one correct test on main's source and missed the five-minute target. The owner approved option D instead on 2026-12-22: run the full native suite when a PR leaves draft, run iPhone build and unit tests while it is a draft, and skip the repeat run after a merge that is identical to a commit with verified passing CI. Option D is not implemented yet. Estimated saving on Fava's past pushes: 48 to 63% of macOS minutes.
 
 Evidence was collected on 2026-12-22 for [issue #58](https://github.com/clemarc/fava/issues/58) in [PR #59](https://github.com/clemarc/fava/pull/59), at `f231c87`, which holds the full benchmark harness. App and test sources there match main at `7e274a6`: 28 unit and 13 UI tests. Simless is pinned to v0.8.0, `72e39796d07b2fd196c798266095fa21ad091253`. "Measured" means read from Actions logs or harness reports. Anything else is marked as an estimate.
 
@@ -25,6 +25,7 @@ Native figures are medians with the range in brackets. The slower job of each na
 
 - The five-minute target was missed. Setup and unit tests take about 3.4 minutes. One UI size brings the script to 6.5 to 7.1 minutes (estimate: measured total minus the iPad pass) and both sizes to 9.2 to 9.9 minutes.
 - Compiling Simless takes 112 to 135 seconds of every cold run. A cached build could bring one size to about 4.4 to 4.9 minutes. With #53's larger suite the same estimate is 8.4 minutes. The cache was not tested.
+- After the benchmark, the trimmed workflow [ran once more](https://github.com/clemarc/fava/actions/runs/51053114023/job/157629964021) at `a684a8c` on the same app and test source. The script took 502 seconds for both sizes, with the same single failure. The table and ranges above exclude it.
 - On a warm runner after a one-line edit, setup fell to 14 seconds and the iPhone UI pass took 169 to 178 seconds. Hosted CI never starts warm, so this applies only to a developer's Mac.
 - Booting the simulator while compiling did not help. Compilation rose from about 20 to 224 seconds and the job took about as long as today's.
 - On [#53's suite](https://github.com/clemarc/fava/actions/runs/51016052027/job/157519143430) of 75 unit and 24 UI tests at `b93d6f1`, the Simless script took 972 seconds for both sizes. No native job finished on that branch, for the reasons under Bottlenecks.
@@ -37,7 +38,7 @@ Runs: [Simless and native lanes](https://github.com/clemarc/fava/actions/runs/51
 |---|---|---|
 | 28 unit tests | 28 pass | Injected HealthKit fixtures work. The real HealthKit store is never used. |
 | 12 UI tests, iPhone and iPad size | 12 pass at each size | Includes both Dynamic Type tests, relaunch persistence and background return. |
-| `testSettingsPersistAndDoNotReadUntilAnotherLibraryEntry` | fails in all 9 passes | Tapping "Done" leaves the Settings sheet open. The iPhone simulator passes it. #53 removes that sheet, and its version passes. The cause inside Simless is unknown. |
+| `testSettingsPersistAndDoNotReadUntilAnotherLibraryEntry` | fails in all 9 benchmark passes | Tapping "Done" leaves the Settings sheet open. The iPhone simulator passes it. #53 removes that sheet, and its version passes. The cause inside Simless is unknown. |
 | 75 unit and 24 UI tests from #53 | all pass at both sizes | One sample. |
 | HealthKit permission sheet, real workout reads | unsupported | Needs a physical iPhone and iPad, as today. |
 | Home Screen, iPad multitasking, exact layout | unsupported | Text runs 2 to 4% wider than on iOS (upstream figure). |
@@ -100,29 +101,39 @@ D costs least of the options that keep native proof before merge. Its weak point
 
 If a branch with more than one past push needs two ready pushes instead of one, D costs 1,500 minutes. Against today's 2,863 including main, that gives the 48% lower bound. One ready push gives 63%. Waiting time falls from 16.8 to about 5.5 minutes on a draft push and stays at 16.8 for the final one.
 
-Rerunning the full suite after merge is not worth its cost while main requires up-to-date branches, because the merged files are identical to the tested ones. Keep it whenever the two trees differ.
+Rerunning the full suite after merge is not worth its cost when the merged files are identical to the PR head and that head passed both native jobs. Matching files alone prove nothing about test results, so the skip also needs the PR's recorded CI result. Keep the run whenever the files differ or that result cannot be confirmed.
 
 ## Changes needed for option D
 
 Governance, in one owner-approved process PR:
 
-- `docs/process/ci-and-agent-verification.md`: add the `draft` and `tested-tree` states to the CI architecture section. State that a draft can never satisfy `ci-required`.
-- `docs/process/issue-delivery.md`, step 5: require both simulator jobs on the final ready head. Accept a `tested-tree` result on main as the post-merge check.
+- `docs/process/ci-and-agent-verification.md`: add the `draft` and `tested-tree` states to the CI architecture section, and the one job that needs `actions: read`. State that a draft can never satisfy `ci-required`.
+- `docs/process/issue-delivery.md`, step 5: require both simulator jobs on the final ready head. Accept a `tested-tree` result on main as the post-merge check, with a link to the PR run that supplied the evidence.
 - The constitution needs no change. It requires simulator tests and passing checks on the latest commit before merge, which still holds.
 
 Workflow and validators, in one tooling PR with failing tests first:
 
 - `sdd-quality.yml`: add `ready_for_review` to the pull request types and keep the three defaults. Pass the draft flag and event name to `native.py classify`. Add a draft-only job for iPhone.
-- `native.py`: return `draft` for a required change on a draft PR. Return `tested-tree` on a main push only when HEAD has two parents and `HEAD^{tree}` equals `HEAD^2^{tree}`. Add a unit-only mode that runs `-only-testing:FavaTests` and still fails on zero tests.
+- `native.py`: return `draft` for a required change on a draft PR. Return `tested-tree` on a main push only when all the conditions below hold. Add a unit-only mode that runs `-only-testing:FavaTests` and still fails on zero tests.
 - `aggregate.py`: always fail for `draft`, with a message to mark the PR ready. For `tested-tree`, pass only if native was skipped.
-- `ios-ci.yml`: raise the 30-minute limit to 45. This is worth doing first, because #53 has already hit the limit.
+- `ci-applicability` job: grant `actions: read`, so it can look up the PR's run with the built-in token. No new secret is needed.
+
+`tested-tree` requires all of these. If any check fails, or GitHub's API does not answer, the full native suite runs:
+
+1. HEAD is a merge commit with two parents, and `HEAD^{tree}` equals `HEAD^2^{tree}`.
+2. The Fava CI workflow has a completed, successful pull request run for exactly `HEAD^2`.
+3. In that run, `ci-required` and both the iPhone and iPad jobs succeeded. A skipped native job does not count.
+
+Two fixes come first, each in its own PR:
+
+- `ios-ci.yml`: raise the 30-minute limit to 45, because #53 has already hit it.
 - `FoundationUITests.swift:93`, under its own issue: use `waitForExistence(timeout: 3)`.
 
 Branch protection stays as it is: `ci-required` from GitHub Actions remains the only required check.
 
 ## Rollout and rollback
 
-1. Raise the time limit and fix the race. Both are useful without the rest.
+1. Raise the time limit and fix the race. Both are useful without option D.
 2. Merge the process PR, then the tooling PR. The tooling PR changes its own checks, so it must pass both native jobs before merge.
 3. For the first five product PRs, record runner-minutes, waiting time, and UI failures first seen after the PR was ready.
 4. Stop and revert if a regression reaches main that the current rules would have caught, or if more than one PR in five first fails UI tests after it is ready.
@@ -133,7 +144,10 @@ Reconsider Simless if a later release dismisses sheets, hit-tests taps and drive
 
 ## Owner decisions
 
-1. Approve option D, or keep native validation on every push.
-2. Approve skipping the native run after an identical merge.
-3. Keep the Simless workflow for manual runs, or merge only this report.
-4. Decide separately whether the two Dynamic Type tests must cover all 12 text sizes on every full run. Four sizes would save about three minutes per device (estimate) and reduce coverage.
+Decided on 2026-12-22:
+
+1. Option D is approved, in a dedicated governance and tooling change.
+2. The native run after an identical merge may be skipped, with verified CI evidence as defined above.
+3. The Simless workflow stays for manual runs only. It no longer runs on pull requests.
+4. The Dynamic Type tests keep all 12 text sizes. Revisit this after measuring option D over five product PRs. Four sizes would save about three minutes per device (estimate) and reduce coverage.
+5. The native job limit rises from 30 to 45 minutes as an immediate priority.
