@@ -39,7 +39,7 @@ def classify(paths, files, base_files=()):
         return 'onboarding'
     documentation = lambda p: (p.startswith('specs/')
         or p.endswith('.md') and p.startswith(('docs/', '.agents/'))
-        or p in {'README.md', 'AGENTS.md', '.specify/memory/constitution.md'})
+        or p in {'README.md', 'AGENTS.md', 'GLOSSARY.md', '.specify/memory/constitution.md'})
     if paths and not native and all(documentation(p) or p in SDD_ONLY_PATHS for p in paths):
         return 'sdd-only' if any(p in SDD_ONLY_PATHS for p in paths) else 'documentation'
     return 'required'

@@ -1,0 +1,375 @@
+diff -ruN a/codebase-design/DESIGN-IT-TWICE.md b/codebase-design/DESIGN-IT-TWICE.md
+--- a/codebase-design/DESIGN-IT-TWICE.md
++++ b/codebase-design/DESIGN-IT-TWICE.md
+@@ -1,6 +1,6 @@
+ # Design It Twice
+
+-When the user wants to explore alternative interfaces for a chosen deepening candidate, use this parallel sub-agent pattern. Based on "Design It Twice" (Ousterhout): your first idea is unlikely to be the best.
++When the user wants to explore alternative interfaces for a chosen deepening candidate, use this parallel sub-agent pattern. Fava defaults to one agent, so run it only when the owner asks for parallel designs; otherwise sketch two contrasting interfaces yourself and compare them as in step 3. Based on "Design It Twice" (Ousterhout): your first idea is unlikely to be the best.
+
+ Uses the vocabulary in [SKILL.md](SKILL.md): **module**, **interface**, **seam**, **adapter**, **leverage**.
+
+diff -ruN a/domain-modeling/ADR-FORMAT.md b/domain-modeling/ADR-FORMAT.md
+--- a/domain-modeling/ADR-FORMAT.md
++++ b/domain-modeling/ADR-FORMAT.md
+@@ -1,13 +1,15 @@
+ # ADR Format
+
+-ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
++ADRs live in `docs/decisions/` and use sequential numbering: `001-slug.md`, `002-slug.md`, etc.
+
+-Create the `docs/adr/` directory lazily: only when the first ADR is needed.
++The directory already holds Fava's decisions. Some also have a `.json` record that validators read; leave those alone.
+
+ ## Template
+
+ ```md
+-# {Short title of the decision}
++# ADR-{NNN}: {Short title of the decision}
++
++Date: {YYYY-MM-DD}. Status: proposed; accepted only after owner review and merge.
+
+ {1-3 sentences: what's the context, what did we decide, and why.}
+ ```
+@@ -23,11 +25,11 @@
+
+ ## When a decision changes
+
+-The code says _what_ the app does, and stays the source of truth for it. An ADR adds _why_. When the code moves on from an ADR, write a new ADR for the new decision, list the old approach in its Considered Options ("we did this, and dropped it, because..."), and delete the old ADR. Git keeps it. Also delete any ADR that fails the bar below.
++The code says _what_ the app does, and stays the source of truth for it. An ADR adds _why_. When the code moves on from an ADR, write a new ADR for the new decision, name the ADR it supersedes, and list the old approach in its Considered Options ("we did this, and dropped it, because..."). Decisions are append-only: never delete or rewrite an old ADR.
+
+ ## Numbering
+
+-Scan `docs/adr/` for the highest existing number and increment by one.
++Scan `docs/decisions/` and open PRs for the highest number in use and increment by one.
+
+ ## When to offer an ADR
+
+diff -ruN a/domain-modeling/SKILL.md b/domain-modeling/SKILL.md
+--- a/domain-modeling/SKILL.md
++++ b/domain-modeling/SKILL.md
+@@ -15,9 +15,9 @@
+ /
+ ├── GLOSSARY.md
+ ├── docs/
+-│   └── adr/
+-│       ├── 0001-event-sourced-orders.md
+-│       └── 0002-postgres-for-write-model.md
++│   └── decisions/
++│       ├── 001-event-sourced-orders.md
++│       └── 002-postgres-for-write-model.md
+ └── src/
+ ```
+
+@@ -27,17 +27,17 @@
+ /
+ ├── GLOSSARY-MAP.md
+ ├── docs/
+-│   └── adr/                          ← system-wide decisions
++│   └── decisions/                          ← system-wide decisions
+ ├── src/
+ │   ├── ordering/
+ │   │   ├── GLOSSARY.md
+-│   │   └── docs/adr/                 ← context-specific decisions
++│   │   └── docs/decisions/                 ← context-specific decisions
+ │   └── billing/
+ │       ├── GLOSSARY.md
+-│       └── docs/adr/
++│       └── docs/decisions/
+ ```
+
+-Create files lazily: only when you have something to write. If no `GLOSSARY.md` exists, create one when the first term is resolved. If no `docs/adr/` exists, create it when the first ADR is needed.
++Create files lazily: only when you have something to write. If no `GLOSSARY.md` exists, create one when the first term is resolved. If no `docs/decisions/` exists, create it when the first ADR is needed.
+
+ ## During the session
+
+@@ -61,6 +61,8 @@
+
+ When a term is resolved, update `GLOSSARY.md` right there. Don't batch these up: capture them as they happen. Use the format in [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
+
++These edits stay in the working tree. Publish them only when the owner asks, in a documentation PR separate from product work (`docs/process/issue-delivery.md`).
++
+ `GLOSSARY.md` should be totally devoid of implementation details. Do not treat `GLOSSARY.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
+
+ ### Offer ADRs sparingly
+@@ -71,4 +73,4 @@
+ 2. **Surprising without context**: a future reader will wonder "why did they do it this way?"
+ 3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
+
+-If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
++If any of the three is missing, skip the ADR. Write it only once the owner accepts. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
+diff -ruN a/grill-with-docs/SKILL.md b/grill-with-docs/SKILL.md
+--- a/grill-with-docs/SKILL.md
++++ b/grill-with-docs/SKILL.md
+@@ -4,4 +4,6 @@
+ disable-model-invocation: true
+ ---
+
+-Call the Skill tool twice, for "grilling" and "domain-modeling".
++Read [grilling](../grilling/SKILL.md) and [domain-modeling](../domain-modeling/SKILL.md) in full, then run the interview under both.
++
++This is planning. Write no product code and publish nothing. Finish by listing the settled decisions, any open ones, and any `GLOSSARY.md` or `docs/decisions/` edits left in the working tree. The owner chooses the next step: `$prototype`, `$to-spec`, or neither.
+diff -ruN a/grilling/SKILL.md b/grilling/SKILL.md
+--- a/grilling/SKILL.md
++++ b/grilling/SKILL.md
+@@ -25,6 +25,6 @@
+
+ Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+
+-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. The _decisions_ are the user's: put each to them and wait.
++Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), look it up; don't ask the user for anything you could look up yourself. The _decisions_ are the user's: put each to them and wait.
+
+ The session is done when the frontier is empty: every branch of the design tree visited, every fact looked up, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
+diff -ruN a/prototype/LOGIC.md b/prototype/LOGIC.md
+--- a/prototype/LOGIC.md
++++ b/prototype/LOGIC.md
+@@ -55,7 +55,7 @@
+
+ ### 5. Capture the answer and the prototype
+
+-Once the prototype has answered its question, capture the answer, then capture the prototype the way the [SKILL](SKILL.md) describes. The logic-specific mapping: the validated reducer / machine / function set lifts into the real module (the decision, absorbed); the HTML shell rides along to the throwaway branch that keeps the prototype as a primary source, and being one self-contained file, it stays trivially re-runnable there.
++Once the prototype has answered its question, capture the answer, then capture the prototype the way the [SKILL](SKILL.md) describes. The logic-specific mapping: the validated reducer / machine / function set lifts into the real module (the decision, absorbed); the HTML shell is handed to the owner and stays out of the repository. Fava is Swift, so carry over the states, transitions and rules, then write the Swift test-first.
+
+ ## Anti-patterns
+
+diff -ruN a/prototype/SKILL.md b/prototype/SKILL.md
+--- a/prototype/SKILL.md
++++ b/prototype/SKILL.md
+@@ -18,9 +18,9 @@
+
+ ## Rules that apply to both
+
+-1. **Throwaway from day one, and clearly marked as such.** Locate the prototype code close to where it will actually be used (next to the module or page it's prototyping for) so context is obvious, but name it so a casual reader can see it's a prototype, not production. For throwaway UI routes, obey whatever routing convention the project already uses; don't invent a new top-level structure.
+-2. **Trivial to run.** A UI prototype starts from one command in the project's task runner: `pnpm <name>`, `python <path>`, `bun <path>`, etc. A logic demo is a single HTML file the user double-clicks. Either way, no thinking required to start it.
++1. **Throwaway from day one, and clearly marked as such.** Keep it out of `Fava/`, `FavaTests/`, `FavaUITests/`, the Xcode project and every product PR. Write it to a temporary directory outside the repository and name it as a prototype. Use invented runs only, never real HealthKit data.
++2. **Trivial to run.** Both kinds are a single HTML file the user double-clicks, with no CDN or other download. That works from Linux Cloud, which cannot run SwiftUI. HTML can settle layout, hierarchy and flow; it proves nothing about native controls, VoiceOver, Dynamic Type or HealthKit. When the question depends on those, say that it needs SwiftUI on a Mac. Either way, no thinking required to start it.
+ 3. **No persistence by default.** State lives in memory. Persistence is the thing the prototype is _checking_, not something it should depend on. If the question explicitly involves a database, hit a scratch DB or a local file with a clear "PROTOTYPE, wipe me" name.
+ 4. **Skip the polish.** No tests, no error handling beyond what makes the prototype _runnable_, no abstractions. The point is to learn something fast.
+ 5. **Surface the state.** After every action (logic) or on every variant switch (UI), print or render the full relevant state so the user can see what changed.
+-6. **Capture it when done.** Fold any validated decision into the real code, then capture the prototype itself as a **primary source**: commit it to a throwaway branch, out of main, and leave a context pointer to that branch on the implementation issue. Capture the answer too (the verdict and the question it settled) in the issue or a commit. The main branch keeps only the validated decision.
++6. **Capture it when done.** State the question, the verdict and the chosen option so `$to-spec` can carry them into the issue, and give the owner the file. Product code comes later, test-first, from an approved issue. Commit the prototype only if the owner asks to keep it: a signed commit on a `prototype/<slug>` branch, with no PR.
+diff -ruN a/prototype/UI.md b/prototype/UI.md
+--- a/prototype/UI.md
++++ b/prototype/UI.md
+@@ -1,5 +1,12 @@
+ # UI Prototype
+
++**In Fava**, build the variants as one self-contained HTML file. Read the guidance below with these substitutions:
++
++- "Route" or "page" means a Fava screen. Reproduce the existing screen's title, toolbar and rows from its SwiftUI source so each variant sits in real surroundings (sub-shape A).
++- `?variant=` and the floating switcher live in that file. Read `location.search` and update it with `history.replaceState`.
++- Show every variant at compact iPhone and iPad widths, using invented runs.
++- Leave app code alone. The "real code" steps happen later, from an approved issue.
++
+ Generate **several radically different UI variations** on a single route, switchable from a floating bottom bar. The user flips between variants in the browser, picks one (or steals bits from each), then throws the rest away.
+
+ If the question is about logic/state rather than what something looks like, this is the wrong branch. Use [LOGIC.md](LOGIC.md).
+@@ -97,12 +104,7 @@
+
+ ### 6. Capture the answer and clean up
+
+-Once a variant has won, capture the answer (which variant and why), then capture the prototype the way the [SKILL](SKILL.md) describes. Fold the winner into the real code and move the rest onto the throwaway branch, not into main:
+-
+-- **Sub-shape A**: fold the winner into the existing page; drop the losing variants and the switcher from main.
+-- **Sub-shape B**: promote the winning variant to a real route; drop the throwaway route and the switcher from main.
+-
+-The full set of variants is the primary source, so it lands on the throwaway branch, not the bin, since variant components and the switcher left in the main branch rot fast and confuse the next reader.
++Once a variant has won, capture the answer (which variant and why), then capture the prototype the way the [SKILL](SKILL.md) describes. The winner is built in SwiftUI from the approved issue. No variant or switcher enters the app.
+
+ ## Anti-patterns
+
+diff -ruN a/setup-matt-pocock-skills/SKILL.md b/setup-matt-pocock-skills/SKILL.md
+--- a/setup-matt-pocock-skills/SKILL.md
++++ b/setup-matt-pocock-skills/SKILL.md
+@@ -6,6 +6,8 @@
+
+ # Setup Matt Pocock's Skills
+
++**Fava is already configured.** The results are `docs/agents/`, `GLOSSARY.md` and the `## Agent skills` section of `AGENTS.md`. Run this again only when the owner asks to change those conventions. Keep GitHub Issues as the only tracker, `docs/decisions/` in place of `docs/adr/`, and no triage labels. Publish edits as a governance PR under `docs/process/issue-delivery.md`.
++
+ Scaffold the per-repo configuration that the engineering skills assume:
+
+ - **Issue tracker**: where issues live (GitHub by default; local markdown is also supported out of the box)
+@@ -105,7 +107,7 @@
+
+ Include the `### Triage labels` sub-block, and write `docs/agents/triage-labels.md`, only when `triage` is installed and Section B ran. When it isn't, both are omitted.
+
+-When Section B ran on GitHub or GitLab, create each configured label the tracker lacks (`gh label create` / `glab label create`).
++Do not create labels. Fava uses none for triage, as recorded in `docs/agents/triage-labels.md`.
+
+ Then write the docs files using the seed templates in this skill folder as a starting point:
+
+diff -ruN a/tdd/SKILL.md b/tdd/SKILL.md
+--- a/tdd/SKILL.md
++++ b/tdd/SKILL.md
+@@ -19,11 +19,11 @@
+
+ A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
+
+-**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
++**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. A seam named in the owner-approved issue is already confirmed; ask only when you need a different one. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
+
+ Ask: "What's the public interface, and which seams should we test?" Give each proposed seam a one-line note on what it catches and what it misses.
+
+-When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), call the Skill tool with "codebase-design" for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
++When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), read [codebase-design](../codebase-design/SKILL.md) for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
+
+ ## Anti-patterns
+
+@@ -36,4 +36,6 @@
+
+ - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
+ - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
+-- **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill), not the red → green implementation cycle.
++- **Refactor only on green.** Tidy the slice you finished before starting the next, without changing behavior. Independent Codex review happens later, on the PR.
++- **Report only what ran.** Linux Cloud cannot run Xcode. There, write the test first, say that red was not observed locally, and take pass or fail from the iPhone and iPad CI jobs. Do not publish a failing test-only commit to show red in CI unless the owner asks. Use synthetic runs throughout.
++- **Deliver through Fava.** Follow `docs/process/issue-delivery.md` for branch, paths, trailers, signing and the PR.
+diff -ruN a/to-spec/SKILL.md b/to-spec/SKILL.md
+--- a/to-spec/SKILL.md
++++ b/to-spec/SKILL.md
+@@ -1,12 +1,12 @@
+ ---
+ name: to-spec
+-description: "Turn the current conversation into a spec and publish it to the project issue tracker: no interview, just synthesis of what you've already discussed."
++description: "Turn the current conversation into a spec for one GitHub issue, published once the owner approves: no interview, just synthesis of what you've already discussed."
+ disable-model-invocation: true
+ ---
+
+-This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.
++This skill takes the current conversation context and codebase understanding and produces a spec for one GitHub issue. Do NOT interview the user; just synthesize what you already know. Never fill a gap with your own choice: list each undecided point above the draft for the owner to settle before publication.
+
+-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
++Read `docs/agents/issue-tracker.md` and step 1 of `docs/process/issue-delivery.md` first.
+
+ ## Process
+
+@@ -16,7 +16,9 @@
+
+ Check with the user that these seams match their expectations.
+
+-3. Write the spec using the template below, then publish it to the project issue tracker. Apply the `ready-for-agent` triage label - no need for additional triage.
++3. Write the spec using the template below. Show the owner the exact title and body, and stop. Drop any section with nothing to say. A small bug needs only the reproduction, expected behavior, exclusions and regression test seam.
++
++4. Create the issue only when the owner tells you to publish that draft. Apply no labels. Publishing is not approval to implement: that is the dated owner comment described in `docs/agents/issue-tracker.md`.
+
+ <spec-template>
+
+@@ -30,7 +32,7 @@
+
+ ## User Stories
+
+-A LONG, numbered list of user stories. Each user story should be in the format of:
++A short, numbered list covering each distinct outcome. Each user story should be in the format of:
+
+ 1. As an <actor>, I want a <feature>, so that <benefit>
+
+@@ -38,7 +40,9 @@
+ 1. As a mobile bank customer, I want to see balance on my accounts, so that I can make better informed decisions about my spending
+ </user-story-example>
+
+-This list of user stories should be extremely extensive and cover all aspects of the feature.
++## Acceptance Examples
++
++Concrete cases the owner can accept or reject, with synthetic data: starting state, action, visible result. Cover failure, empty and unavailable outcomes where they apply. Say which cases need a physical iPhone and iPad.
+
+ ## Implementation Decisions
+
+@@ -60,6 +64,7 @@
+
+ A list of testing decisions that were made. Include:
+
++- The agreed test seam, by name
+ - A description of what makes a good test (only test external behavior, not implementation details)
+ - Which modules will be tested
+ - Prior art for the tests (i.e. similar types of tests in the codebase)
+@@ -70,6 +75,6 @@
+
+ ## Further Notes
+
+-Any further notes about the feature.
++Any further notes about the feature. Link earlier requirements in `specs/` or decisions in `docs/decisions/` that this changes, and name each superseded clause.
+
+ </spec-template>
+diff -ruN a/to-tickets/SKILL.md b/to-tickets/SKILL.md
+--- a/to-tickets/SKILL.md
++++ b/to-tickets/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: to-tickets
+-description: Break a plan, spec, or the current conversation into a set of tracer-bullet tickets, each declaring its blocking edges, published to the configured tracker (edges as text in one file per ticket locally, or native blocking links on a real tracker).
++description: Break a plan, spec, or the current conversation into a set of tracer-bullet tickets, each declaring its blocking edges, published to GitHub Issues once the owner approves.
+ disable-model-invocation: true
+ ---
+
+@@ -8,7 +8,7 @@
+
+ Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
+
+-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
++Read `docs/agents/issue-tracker.md` first. One issue and one PR is the default in Fava. If the work fits that, say so and stop. Split only into slices that are useful on their own.
+
+ ## Process
+
+@@ -37,7 +37,7 @@
+
+ Give each ticket its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
+
+-**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.
++**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When the batches can't stay green alone, keep the refactor in one issue. Fava has no integration branches: every PR targets main with CI green.
+
+ ### 4. Quiz the user
+
+@@ -57,30 +57,12 @@
+
+ ### 5. Publish the tickets to the configured tracker
+
+-Publish the approved tickets. **How** depends on the tracker `/setup-matt-pocock-skills` configured; the tickets are the same either way, only the shape of the blocking edges changes:
+-
+-- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
+-- **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. If the source was an existing issue, make each ticket its sub-issue (tracker doc's operation). Apply the `ready-for-agent` triage label unless instructed otherwise; the tickets are agent-grabbable by construction.
++Approving the breakdown is not approval to publish. Show the exact titles and bodies, and create issues only when the owner tells you to publish them. Then publish one GitHub issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the native blocking and sub-issue operations in the tracker doc. Apply no labels. Each ticket needs its own owner approval comment before implementation.
+
+ Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
+
+ Do NOT close or modify any parent issue.
+
+-<local-ticket-template>
+-
+-# <NN>: <Ticket title>
+-
+-**What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
+-
+-**Blocked by:** the numbers/titles of the tickets that gate this one, or "None (can start immediately)".
+-
+-**Status:** ready-for-agent
+-
+-- [ ] Acceptance criterion 1
+-- [ ] Acceptance criterion 2
+-
+-</local-ticket-template>
+-
+ <issue-template>
+
+ ## Parent (optional)
+@@ -96,10 +78,20 @@
+ - [ ] Criterion 1
+ - [ ] Criterion 2
+
++Write each as a concrete example with synthetic data, and mark any that need a physical iPhone and iPad.
++
++## Out of scope
++
++What this ticket leaves unchanged or to another ticket.
++
++## Test seam
++
++The public interface the tests use, by name.
++
+ ## Blocked by
+
+ - A reference to each blocking ticket, or "None (can start immediately)". Omit this section when blockers were set as native edges.
+
+ </issue-template>
+
+-In either form, avoid specific file paths or code snippets: they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
++Avoid specific file paths or code snippets: they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
