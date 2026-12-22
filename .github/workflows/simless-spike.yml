@@ -18,33 +18,19 @@ defaults:
   run:
     working-directory: fava
 jobs:
-  # One runner first. Nothing else starts unless Fava tests really executed.
-  first:
-    name: simless (${{ matrix.sample }})
+  simless:
+    name: simless
     runs-on: macos-26
-    timeout-minutes: 45
-    strategy:
-      matrix:
-        include:
-          - sample: 1
-            source: ''
-    outputs:
-      harness: ${{ steps.harness.outputs.harness }}
-    steps: &simless
-      - name: Check out the app source under test
+    timeout-minutes: 30
+    steps:
+      - name: Check out Fava
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           path: fava
           persist-credentials: false
-          ref: ${{ matrix.source || github.event.pull_request.head.sha || github.sha }}
-      - name: Check out the harness
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          path: harness
-          persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - &tool
-        name: Fetch the reviewed Simless revision
+      # Beside the Fava checkout: Simless looks for the project from its git root.
+      - name: Fetch the reviewed Simless revision
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: abacusai/simless
@@ -52,76 +38,12 @@ jobs:
           persist-credentials: false
           ref: ${{ env.SIMLESS_REVISION }}
       - name: Run Fava unit and UI tests through Simless
-        run: python3 ../harness/.github/checks/simless_spike.py simless --simless ../simless --revision "$SIMLESS_REVISION" --warm
-      - id: harness
-        name: Report whether every suite executed, whatever the outcome
-        if: always()
-        run: if grep -q 'every_suite_executed.*true' ../out/report.json; then echo "harness=ok" >> "$GITHUB_OUTPUT"; fi
-      - &upload
-        name: Preserve synthetic diagnostics
+        run: python3 .github/checks/simless_spike.py --simless ../simless --revision "$SIMLESS_REVISION"
+      - name: Preserve synthetic diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ${{ github.job }}-${{ strategy.job-index }}-attempt-${{ github.run_attempt }}
+          name: simless-diagnostics-${{ github.run_attempt }}
           path: out
           if-no-files-found: error
-          retention-days: 14
-  repeat:
-    name: simless (${{ matrix.sample }})
-    needs: first
-    if: ${{ !cancelled() && needs.first.outputs.harness == 'ok' }}
-    runs-on: macos-26
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - sample: 2
-          - sample: 3
-          # Read-only: issue #53's larger suite, 75 unit and 24 UI tests.
-          - sample: issue 53
-            source: b93d6f17893a5b0d10d5827ab635293903e23842
-    steps: *simless
-  native:
-    name: native optimised ${{ matrix.family }}${{ matrix.args && ' without Dynamic Type' || '' }} (${{ matrix.sample }})
-    needs: first
-    if: ${{ !cancelled() && needs.first.outputs.harness == 'ok' }}
-    runs-on: macos-26
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        family: [iPhone]
-        sample: [1, 2, 3]
-        args: ['', --skip-dynamic-type]
-    steps:
-      - &app
-        name: Check out the app source and harness
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          path: fava
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Boot while compiling, then test
-        run: python3 .github/checks/simless_spike.py native --family ${{ matrix.family }} ${{ matrix.args }}
-      - *upload
-  # Temporary. Removed with the mutants file before final delivery.
-  faults:
-    name: synthetic faults (${{ matrix.lane }})
-    needs: first
-    if: ${{ !cancelled() && needs.first.outputs.harness == 'ok' }}
-    runs-on: macos-26
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        lane: [simless, native]
-    steps:
-      - *app
-      - *tool
-      - name: Inject synthetic faults into this runner's checkout only
-        run: python3 .github/checks/simless_spike_mutants.py ${{ matrix.lane }} --simless ../simless
-      - *upload
+          retention-days: 5

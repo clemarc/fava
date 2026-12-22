@@ -78,7 +78,7 @@ class Verdict(unittest.TestCase):
 
 
 class Output(unittest.TestCase):
-    def test_first_failure_is_recognised_in_simless_and_xcodebuild_output(self):
+    def test_first_failure_is_recognised(self):
         for line in ['  FavaUITests/RunLibraryUITests/testA: RunLibraryUITests.swift:12: XCTAssertTrue failed',
                      '/x/FavaTests/RunTests.swift:3: error: -[FavaTests.RunTests testOne] : XCTAssertEqual failed',
                      'error: building FavaUITests for simless failed (log: x)', '/x/RunTests.swift:6:13: error: cannot find x in scope',
@@ -86,14 +86,6 @@ class Output(unittest.TestCase):
             self.assertTrue(spike.is_failure(line), line)
         for line in ['Running 2 UI test(s) on 1 host(s)', "Test Case '-[FavaTests.RunTests testOne]' passed (0.1 seconds)."]:
             self.assertFalse(spike.is_failure(line), line)
-
-    def test_native_log_yields_one_status_per_test(self):
-        log = ("Test Case '-[FavaTests.RunTests testOne]' passed (0.1 seconds).\n"
-               "x: error: -[FavaTests.RunTests testTwo] : XCTAssertEqual failed\n"
-               "2026-01-01 Test Case '-[FavaTests.RunTests testTwo]' failed (1.5 seconds).\n")
-        tests = spike.native_results(log)['tests']
-        self.assertEqual(tests['FavaTests/RunTests/testOne'], {'status': 'passed', 'seconds': 0.1})
-        self.assertEqual(tests['FavaTests/RunTests/testTwo']['status'], 'failed')
 
     def test_summary_reports_counts_and_problem_tests(self):
         suites = {'unit': spike.evaluate(EXPECTED, result(testOne='passed', testTwo='flaky'))}

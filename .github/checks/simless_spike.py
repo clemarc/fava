@@ -1,6 +1,6 @@
 """Experimental: run Fava's real unit and UI tests through Simless and report truthfully.
 
-Not a required check. The native lane benchmarks an optimised simulator run.
+Not a required check. Results and limits: docs/process/simless-ci-evaluation.md
 """
 import argparse
 import json
@@ -13,11 +13,8 @@ import sys
 import time
 
 UNIT, UI = 'FavaTests', 'FavaUITests'
-DYNAMIC_TYPE = [f'{UI}/FoundationUITests/testActionsReachableAtEveryDynamicTypeSize',
-                f'{UI}/RunLibraryUITests/testLibraryActionsAndRowsReachableAtEveryDynamicTypeSize']
 STATUSES = ['passed', 'failed', 'crashed', 'flaky', 'skipped', 'excluded', 'simulator-only', 'not-built', 'not-run', 'missing']
 FAILURE = re.compile(rf'^\s+(CRASHED: )?{UNIT[:-5]}(UI)?Tests/\S+: |(^|: )error: ')
-CASE = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (passed|failed|skipped) \(([\d.]+) seconds\)")
 
 
 def expected_tests(root, target):
@@ -47,10 +44,6 @@ def evaluate(expected, result):
 
 
 def is_failure(line): return bool(FAILURE.search(line))
-
-
-def native_results(log):
-    return {'tests': {f'{m[1]}/{m[2]}/{m[3]}': {'status': m[4], 'seconds': float(m[5])} for m in CASE.finditer(log)}}
 
 
 def summary(report):
@@ -83,7 +76,7 @@ def compatible(root):
 class Lane:
     def __init__(self, name, out):
         self.out = out; out.mkdir(parents=True, exist_ok=True)
-        self.start = time.monotonic(); self.cold = None
+        self.start = time.monotonic()
         self.report = {'lane': name, 'suites': {}, 'phases': [], 'first_failure_seconds': None, 'cold_seconds': None, 'ok': False}
 
     def run(self, name, command, cwd=None):
@@ -100,8 +93,7 @@ class Lane:
         return code, log.read_text()
 
     def finish(self):
-        self.report['cold_seconds'] = self.cold or round(time.monotonic() - self.start, 1)
-        self.report['every_suite_executed'] = bool(self.report['suites']) and all(s['executed'] for s in self.report['suites'].values())
+        self.report['cold_seconds'] = round(time.monotonic() - self.start, 1)
         self.report['ok'] = bool(self.report['suites']) and all(s['ok'] for s in self.report['suites'].values())
         (self.out / 'report.json').write_text(json.dumps(self.report, indent=2, sort_keys=True))
         text = summary(self.report); print(text)
@@ -122,16 +114,14 @@ def clear_results():
     for path in Path.home().glob('Library/Caches/simless/work/*/*test-results*.json'): path.unlink()
 
 
-def simless_suites(lane, tool, unit, ui, prefix='', families=('iphone', 'ipad'), only=()):
-    suites = lane.report['suites']; names = [f'{prefix}unit', *[f'{prefix}ui-{f}' for f in families]]
+def simless_suites(lane, tool, unit, ui):
     clear_results()
-    code, _ = lane.run(prefix + 'unit', [tool, 'test', 'all', '--timeout', '120'])
-    lane.report['suites'][prefix + 'unit'] = close(evaluate(unit, simless_result('test-results.json', lane.out, prefix + 'unit.json')), code)
-    for family in families:
+    code, _ = lane.run('unit', [tool, 'test', 'all', '--timeout', '120'])
+    lane.report['suites']['unit'] = close(evaluate(unit, simless_result('test-results.json', lane.out, 'unit.json')), code)
+    for family in ['iphone', 'ipad']:
         clear_results()
-        code, _ = lane.run(f'{prefix}ui-{family}', [tool, 'test', 'ui', *only, '--device', family, '--timeout', '300'])
-        lane.report['suites'][f'{prefix}ui-{family}'] = close(evaluate(ui, simless_result('ui-test-results.json', lane.out, f'{prefix}ui-{family}.json')), code)
-    return [suites[n] for n in names]
+        code, _ = lane.run(f'ui-{family}', [tool, 'test', 'ui', '--device', family, '--timeout', '300'])
+        lane.report['suites'][f'ui-{family}'] = close(evaluate(ui, simless_result('ui-test-results.json', lane.out, f'ui-{family}.json')), code)
 
 
 def close(suite, code):
@@ -151,7 +141,7 @@ def collect(out):
         target = out / 'simless' / f'{path.parent.name}-host.log'; target.parent.mkdir(parents=True, exist_ok=True); shutil.copy(path, target)
 
 
-def simless_lane(args):
+def run_lane(args):
     lane = Lane('simless', args.out); root = Path.cwd()
     source = Path(args.simless).resolve(); tool = source / '.build/release/simless'
     head = subprocess.check_output(['git', '-C', source, 'rev-parse', 'HEAD'], text=True).strip()
@@ -163,52 +153,18 @@ def simless_lane(args):
                               ('init', [tool, 'init']), ('up', [tool, 'up'])]:
             if lane.run(name, command)[0]: raise ValueError(f'{name} failed; no Fava test ran')
         simless_suites(lane, tool, unit, ui)
-        lane.cold = round(time.monotonic() - lane.start, 1)
-        if args.warm:
-            # Same runner after a one-line source edit: a warm loop, never an ephemeral CI estimate.
-            with (root / 'Fava/RootView.swift').open('a') as stream: stream.write('\n// warm rebuild marker\n')
-            lane.run('warm-up', [tool, 'up'])
-            simless_suites(lane, tool, unit, ui, 'warm-', ('iphone',))
     finally:
         collect(args.out); ok = lane.finish()
     return ok
 
 
-def native_lane(args):
-    import native
-    lane = Lane(f'native optimised {args.family}', args.out); root = Path.cwd()
-    unit, ui = expected_tests(root, UNIT), expected_tests(root, UI)
-    if args.skip_dynamic_type: ui -= set(DYNAMIC_TYPE)
-    config = native.validate_config(json.loads(Path('.github/ios.json').read_text()), native.tracked())
-    common = ['xcodebuild', *config, '-configuration', 'Debug', '-derivedDataPath', 'artifacts/DerivedData', 'CODE_SIGNING_ALLOWED=NO', 'CODE_SIGNING_REQUIRED=NO']
-    try:
-        devices = json.loads(lane.run('devices', ['xcrun', 'simctl', 'list', 'devices', 'available', '-j'])[1])
-        udids = {d['udid'] for group in devices['devices'].values() for d in group}
-        udid = native.select_device(devices, udids, args.family); destination = f'platform=iOS Simulator,id={udid}'
-        # Boot while compiling. xcodebuild test otherwise does it after the build.
-        subprocess.run(['xcrun', 'simctl', 'boot', udid], check=True)
-        if lane.run('build-for-testing', [*common, '-destination', destination, 'build-for-testing'])[0]: raise ValueError('build failed; no Fava test ran')
-        if lane.run('boot-wait', ['xcrun', 'simctl', 'bootstatus', udid, '-b'])[0]: raise ValueError('simulator did not boot; no Fava test ran')
-        skipped = [f'-skip-testing:{t}' for t in DYNAMIC_TYPE] if args.skip_dynamic_type else []
-        code, log = lane.run('tests', [*common, '-destination', destination, '-resultBundlePath', args.out / 'FavaTests.xcresult', *skipped, 'test-without-building'])
-        found = native_results(log)['tests']
-        for name, names in [('unit', unit), ('ui', ui)]:
-            target = UNIT if name == 'unit' else UI
-            lane.report['suites'][name] = close(evaluate(names, {'tests': {k: v for k, v in found.items() if k.startswith(target + '/')}}), code)
-        if skipped: lane.report['excluded'] = DYNAMIC_TYPE; print('Excluded by design in this lane:', *DYNAMIC_TYPE)
-    finally: ok = lane.finish()
-    return ok
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('lane', choices=['simless', 'native'])
+    parser.add_argument('--simless', required=True); parser.add_argument('--revision', required=True)
     parser.add_argument('--out', type=Path, default=Path('../out'))
-    parser.add_argument('--simless'); parser.add_argument('--revision'); parser.add_argument('--warm', action='store_true')
-    parser.add_argument('--family', choices=['iPhone', 'iPad'], default='iPhone'); parser.add_argument('--skip-dynamic-type', action='store_true')
     args = parser.parse_args(); args.out = args.out.resolve()
     if sys.platform != 'darwin': raise SystemExit('ERROR: needs an Apple Silicon macOS runner; nothing ran')
-    try: ok = simless_lane(args) if args.lane == 'simless' else native_lane(args)
+    try: ok = run_lane(args)
     except (ValueError, OSError, subprocess.CalledProcessError) as error: print('ERROR:', error, file=sys.stderr); ok = False
     if not ok: raise SystemExit(1)
 
