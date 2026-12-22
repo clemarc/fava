@@ -1,7 +1,7 @@
 # Fava agent operations
 
 Read `.specify/memory/constitution.md` and `docs/process/issue-delivery.md`.
-Until owner adoption and successful main CI, follow 3.0.0 on main. Keep
+Constitution 4.0.0 governs: the owner adopted it in #52 and main CI passed. Keep
 `docs/process/writing.md` for documentation. Spec Kit and milestone procedures
 are historical. Never resume R3.5, run Linear or infer acceptance from a merge.
 
