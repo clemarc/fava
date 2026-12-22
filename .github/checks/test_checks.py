@@ -136,7 +136,8 @@ class RepositoryTests(unittest.TestCase):
         self.git('-c', 'commit.gpgsign=false', 'commit', '-qm', message)
 
     def governance_branch(self):
-        base = self.git('rev-parse', 'HEAD')
+        self.put('.specify/memory/constitution.md', '**Version**: 4.0.0 | fixture')
+        base = self.commit('process')
         self.git('checkout', '-qb', 'governance')
         self.put('docs/note.md', 'reviewed')
         self.commit('process')
@@ -171,8 +172,32 @@ class RepositoryTests(unittest.TestCase):
         self.git('-c', 'commit.gpgsign=false', 'commit', '-qm', 'no trailer')
         self.assertTrue(sdd.validate_repo(self.root, base, context=('main', None)))
 
+    def test_untrailered_merge_requires_adopted_governance_policy(self):
+        self.put('specs/demo-01-read/spec.md', SPEC)
+        for version in ('3.0.0', '4.0.0'):
+            self.put('.specify/memory/constitution.md', f'**Version**: {version} | fixture')
+            base = self.commit('specification')
+            for kind, path in (('planning', 'specs/demo-01-read/plan.md'), ('process', 'docs/note.md'),
+                               ('tooling', 'docs/note.md')):
+                with self.subTest(version=version, kind=kind):
+                    self.git('checkout', '-q', '--detach', base)
+                    self.put(path, 'synthetic')
+                    if kind == 'planning': self.put('specs/demo-01-read/tasks.md', TASKS)
+                    tip = self.commit(kind)
+                    self.merge(base, tip, 'Merge title')
+                    errors = sdd.validate_repo(self.root, base, context=('main', None))
+                    if version == '4.0.0' and kind != 'planning':
+                        self.assertEqual([], errors)
+                    else:
+                        self.assertEqual(1, len(errors), errors)
+                        self.assertIn(self.git('rev-parse', 'HEAD')[:12], errors[0])
+                    self.merge(base, tip, 'Merge title\n\nSDD-Type: ' + kind)
+                    self.assertEqual([], sdd.validate_repo(self.root, base, context=('main', None)))
+            self.git('checkout', '-q', '--detach', base)
+
     def test_untrailered_merge_keeps_path_and_legacy_rules(self):
-        base = self.git('rev-parse', 'HEAD')
+        self.put('.specify/memory/constitution.md', '**Version**: 4.0.0 | fixture')
+        base = self.commit('process')
         self.git('checkout', '-qb', 'source')
         self.put('Fava/Demo.swift', '// synthetic')
         self.commit('tooling')

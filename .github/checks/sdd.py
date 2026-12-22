@@ -278,10 +278,10 @@ def clean_merge_message(root, base, head, context):
 
     The PR head's Issue or SDD-Type trailer covers the merge only when head
     joins that PR to the previous main and its tree is Git's own merge result.
-    Every commit from the PR is still validated separately. PR runs and legacy
-    Spec/Task mappings do not qualify.
+    Every commit from the PR is still validated separately. PR runs, bases
+    before 4.0.0 and historical lifecycle or Spec/Task merges do not qualify.
     """
-    if context[1] is not None:
+    if context[1] is not None or not issue_adopted(root, base):
         return None
     try:
         sha, *parents = git(root, 'rev-list', '--parents', '-n', '1', head).split()
@@ -291,7 +291,10 @@ def clean_merge_message(root, base, head, context):
         if keys & set(trailers(git(root, 'show', '-s', '--format=%B', sha))):
             return None
         message = git(root, 'show', '-s', '--format=%B', parents[1])
-        if keys & set(trailers(message)) not in ({'Issue'}, {'SDD-Type'}):
+        values = trailers(message)
+        if keys & set(values) not in ({'Issue'}, {'SDD-Type'}):
+            return None
+        if 'SDD-Type' in values and values['SDD-Type'] not in (['process'], ['tooling']):
             return None
         # Exits nonzero on conflicts, so a hand-resolved merge never qualifies.
         merged = git(root, 'merge-tree', '--write-tree', *parents).strip()

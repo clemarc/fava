@@ -127,10 +127,12 @@ For issue and governance PRs, any merge title and body will do, including an emp
 body. On the main push, `sdd.py` applies the PR head's `Issue` or `SDD-Type` trailer
 to the merge commit when all of these hold:
 
+- The previous main already has constitution 4.0.0.
 - The commit joins the PR to the previous main and has no trailer of its own.
 - Its tree is exactly what Git produces when merging the two, with no manual edits
   or conflict resolution.
-- The PR head carries only an `Issue` or an `SDD-Type` trailer.
+- The PR head carries only an `Issue` trailer, `SDD-Type: process` or
+  `SDD-Type: tooling`.
 
 Every PR commit still needs its own valid trailer. The merge's paths are checked
 against the applied one. A trailer written on the merge is validated as written. If
