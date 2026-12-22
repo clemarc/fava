@@ -7,7 +7,7 @@ jobs:
   ios-build-test:
     name: ios-build-test
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

@@ -79,7 +79,7 @@ Both misses fit the Simless source. For an element with an accessibility action,
 4. Repeated runs. 25 PR branches ran native tests on 81 commits, so 56 were not the last commit tested. They used 2,721 macOS minutes, including cancelled and failed jobs.
 5. Runs after merge. Main used 384 macOS minutes in 23 native jobs. All 16 merges have the same file tree as the PR head they merged. Three jobs failed, all in [one run](https://github.com/clemarc/fava/actions/runs/49420245931) on source that had passed, and it went green on the fourth attempt. No regression was found.
 6. Timing races. `FoundationUITests.swift:93` checks the navigation bar right after a tap, without waiting, and [failed on this PR](https://github.com/clemarc/fava/actions/runs/51016052119/job/157504157962) with unchanged app code. A re-run passed.
-7. The 30-minute job limit. Three native jobs on #53 exceeded it. One iPad job had passed 19 of 24 UI tests when it was stopped, and one iPhone job printed nothing for 26 minutes after its unit tests. The third job's log is unavailable.
+7. The 30-minute job limit, raised to 45 in this PR. Three native jobs on #53 exceeded it. One iPad job had passed 19 of 24 UI tests when it was stopped, and one iPhone job printed nothing for 26 minutes after its unit tests. The third job's log is unavailable.
 
 The earlier [shared-build experiment](https://github.com/clemarc/fava/pull/42) used 36.9 runner-minutes against 32.8 and took longer. It also pointed to simulator startup and UI test variance.
 
@@ -124,16 +124,16 @@ Workflow and validators, in one tooling PR with failing tests first:
 2. The Fava CI workflow has a completed, successful pull request run for exactly `HEAD^2`.
 3. In that run, `ci-required` and both the iPhone and iPad jobs succeeded. A skipped native job does not count.
 
-Two fixes come first, each in its own PR:
+Two fixes come first:
 
-- `ios-ci.yml`: raise the 30-minute limit to 45, because #53 has already hit it.
-- `FoundationUITests.swift:93`, under its own issue: use `waitForExistence(timeout: 3)`.
+- `ios-ci.yml`: raise the 30-minute limit to 45, because #53 has already hit it. Done in this PR.
+- `FoundationUITests.swift`: use `waitForExistence(timeout: 3)` for the "Run library" check on lines 57, 67, 78 and 93. All four check right after a tap, and line 93 has failed this way. This needs its own issue and `issue/<number>` branch, because the validator rejects app tests in a tooling PR.
 
 Branch protection stays as it is: `ci-required` from GitHub Actions remains the only required check.
 
 ## Rollout and rollback
 
-1. Raise the time limit and fix the race. Both are useful without option D.
+1. Raise the time limit (this PR) and fix the race. Both are useful without option D.
 2. Merge the process PR, then the tooling PR. The tooling PR changes its own checks, so it must pass both native jobs before merge.
 3. For the first five product PRs, record runner-minutes, waiting time, and UI failures first seen after the PR was ready.
 4. Stop and revert if a regression reaches main that the current rules would have caught, or if more than one PR in five first fails UI tests after it is ready.
@@ -150,4 +150,4 @@ Decided on 2026-12-22:
 2. The native run after an identical merge may be skipped, with verified CI evidence as defined above.
 3. The Simless workflow stays for manual runs only. It no longer runs on pull requests.
 4. The Dynamic Type tests keep all 12 text sizes. Revisit this after measuring option D over five product PRs. Four sizes would save about three minutes per device (estimate) and reduce coverage.
-5. The native job limit rises from 30 to 45 minutes as an immediate priority.
+5. The native job limit rises from 30 to 45 minutes as an immediate priority. This PR makes that change.
