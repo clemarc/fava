@@ -1,11 +1,10 @@
 import XCTest
 
-final class RunLibraryUITests: XCTestCase {
-    private let firstID = "00000000-0000-0000-0000-000000000001"
-    private let secondID = "00000000-0000-0000-0000-000000000002"
-    private var session = UUID().uuidString
+class RunLibraryUITestCase: XCTestCase {
+    fileprivate let firstID = "00000000-0000-0000-0000-000000000001"
+    fileprivate var session = UUID().uuidString
 
-    private func launch(_ fixture: String, category: String? = nil, enterLibrary: Bool = true) -> XCUIApplication {
+    fileprivate func launch(_ fixture: String, category: String? = nil, enterLibrary: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--health-fixture", "completed", "--run-fixture", fixture, "--test-session", session]
         if let category { app.launchArguments += ["-UIPreferredContentSizeCategoryName", category] }
@@ -21,16 +20,13 @@ final class RunLibraryUITests: XCTestCase {
         }
         return app
     }
-    private func launchRaw(_ fixture: String) -> XCUIApplication {
-        launch(fixture, enterLibrary: false)
-    }
-    private func enterLibraryDeliberately(_ app: XCUIApplication) {
+    fileprivate func enterLibraryDeliberately(_ app: XCUIApplication) {
         let library = app.buttons["open-library"]
         reveal(library, in: app)
         library.tap()
         XCTAssertTrue(app.navigationBars["Run library"].waitForExistence(timeout: 5))
     }
-    private func assertCounts(_ reads: Int, requests: Int = 0, in app: XCUIApplication) {
+    fileprivate func assertCounts(_ reads: Int, requests: Int = 0, in app: XCUIApplication) {
         let source = app.staticTexts["source-read-count"]
         let access = app.staticTexts["access-request-count"]
         XCTAssertTrue(source.waitForExistence(timeout: 5))
@@ -38,17 +34,24 @@ final class RunLibraryUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [count], timeout: 5), .completed)
         XCTAssertEqual(access.label, "Access requests: \(requests)")
     }
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+    fileprivate func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<10 { if element.isHittable { return }; app.swipeUp() }
+    }
+    fileprivate func notices(in app: XCUIApplication) {
+        let status = app.staticTexts["library-status"]
+        for _ in 0..<10 { if status.isHittable { return }; app.swipeDown() }
+    }
+}
+
+final class RunLibraryUITests: RunLibraryUITestCase {
+    private let secondID = "00000000-0000-0000-0000-000000000002"
+
+    private func launchRaw(_ fixture: String) -> XCUIApplication {
+        launch(fixture, enterLibrary: false)
     }
     private func awaitMessage(_ text: String, in app: XCUIApplication) {
         expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: app.staticTexts["library-status"])
         waitForExpectations(timeout: 8)
-    }
-
-    private func notices(in app: XCUIApplication) {
-        let status = app.staticTexts["library-status"]
-        for _ in 0..<10 { if status.isHittable { return }; app.swipeDown() }
     }
     private func refresh(_ app: XCUIApplication) {
         notices(in: app)
@@ -554,7 +557,9 @@ final class RunLibraryUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["setup-local-recovery"].exists)
         XCTAssertTrue(app.staticTexts["setup-saved-provenance"].label.contains("Prior saved read returned 2 runs"))
     }
+}
 
+final class RunLibraryDynamicTypeUITests: RunLibraryUITestCase {
     func testLibraryActionsAndRowsReachableAtEveryDynamicTypeSize() {
         let categories = ["UICTContentSizeCategoryXS", "UICTContentSizeCategoryS", "UICTContentSizeCategoryM", "UICTContentSizeCategoryL", "UICTContentSizeCategoryXL", "UICTContentSizeCategoryXXL", "UICTContentSizeCategoryXXXL", "UICTContentSizeCategoryAccessibilityM", "UICTContentSizeCategoryAccessibilityL", "UICTContentSizeCategoryAccessibilityXL", "UICTContentSizeCategoryAccessibilityXXL", "UICTContentSizeCategoryAccessibilityXXXL"]
         for category in categories {
