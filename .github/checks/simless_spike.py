@@ -16,7 +16,7 @@ UNIT, UI = 'FavaTests', 'FavaUITests'
 DYNAMIC_TYPE = [f'{UI}/FoundationUITests/testActionsReachableAtEveryDynamicTypeSize',
                 f'{UI}/RunLibraryUITests/testLibraryActionsAndRowsReachableAtEveryDynamicTypeSize']
 STATUSES = ['passed', 'failed', 'crashed', 'flaky', 'skipped', 'excluded', 'simulator-only', 'not-built', 'not-run', 'missing']
-FAILURE = re.compile(rf'^\s+(CRASHED: )?{UNIT[:-5]}(UI)?Tests/\S+: |: error: -\[')
+FAILURE = re.compile(rf'^\s+(CRASHED: )?{UNIT[:-5]}(UI)?Tests/\S+: |(^|: )error: ')
 CASE = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (passed|failed|skipped) \(([\d.]+) seconds\)")
 
 
@@ -61,10 +61,23 @@ def summary(report):
     lines += ['', '| Phase | Seconds | Exit |', '|---|---|---|']
     lines += [f"| {p['name']} | {p['seconds']} | {p['exit']} |" for p in report['phases']]
     lines += ['', f"Cold script time {report['cold_seconds']} s. First failure seen after {report['first_failure_seconds']} s."]
+    lines += [f'- Compatibility edit on the runner: {edit}' for edit in report.get('compatibility_edits', [])]
     for name, suite in report['suites'].items():
         for test, problem in suite['problems'].items(): lines.append(f"- {name}: `{test}` {problem['status']} {str(problem['detail'])[:300]}")
         for test in suite['unexpected']: lines.append(f'- {name}: `{test}` ran but is not in the sources')
     return '\n'.join(lines) + '\n'
+
+
+def compatible(root):
+    """Simless 0.8.0 rejects nonisolated test classes that Xcode accepts.
+
+    Annotate them on the runner's checkout only. Test bodies and assertions stay as they are.
+    """
+    edited = []
+    for path in sorted((root / UI).glob('**/*.swift')):
+        text = path.read_text(); new = re.sub(r'(?m)^(final class \w+\s*:\s*XCTestCase\b)', r'@MainActor \1', text)
+        if new != text: path.write_text(new); edited.append(f'{path.relative_to(root)}: @MainActor on the test class')
+    return edited
 
 
 class Lane:
@@ -88,6 +101,7 @@ class Lane:
 
     def finish(self):
         self.report['cold_seconds'] = self.cold or round(time.monotonic() - self.start, 1)
+        self.report['every_suite_executed'] = bool(self.report['suites']) and all(s['executed'] for s in self.report['suites'].values())
         self.report['ok'] = bool(self.report['suites']) and all(s['ok'] for s in self.report['suites'].values())
         (self.out / 'report.json').write_text(json.dumps(self.report, indent=2, sort_keys=True))
         text = summary(self.report); print(text)
@@ -143,6 +157,7 @@ def simless_lane(args):
     head = subprocess.check_output(['git', '-C', source, 'rev-parse', 'HEAD'], text=True).strip()
     if head != args.revision: raise ValueError(f'simless checkout is {head}, expected the reviewed {args.revision}')
     unit, ui = expected_tests(root, UNIT), expected_tests(root, UI)
+    lane.report['compatibility_edits'] = compatible(root)
     try:
         for name, command in [('versions', ['xcodebuild', '-version']), ('simless-build', ['swift', 'build', '-c', 'release', '--package-path', source]),
                               ('init', [tool, 'init']), ('up', [tool, 'up'])]:
@@ -188,7 +203,7 @@ def native_lane(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('lane', choices=['simless', 'native'])
-    parser.add_argument('--out', type=Path, default=Path('artifacts/spike'))
+    parser.add_argument('--out', type=Path, default=Path('../out'))
     parser.add_argument('--simless'); parser.add_argument('--revision'); parser.add_argument('--warm', action='store_true')
     parser.add_argument('--family', choices=['iPhone', 'iPad'], default='iPhone'); parser.add_argument('--skip-dynamic-type', action='store_true')
     args = parser.parse_args(); args.out = args.out.resolve()

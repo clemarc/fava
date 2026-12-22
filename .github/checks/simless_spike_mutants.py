@@ -42,10 +42,11 @@ def apply(edits, root=Path('.')):
 
 def main():
     parser = argparse.ArgumentParser(); parser.add_argument('lane', choices=['simless', 'native'])
-    parser.add_argument('--simless'); parser.add_argument('--out', type=Path, default=Path('artifacts/spike'))
+    parser.add_argument('--simless'); parser.add_argument('--out', type=Path, default=Path('../out'))
     args = parser.parse_args(); args.out = args.out.resolve()
     lane = spike.Lane(f'{args.lane} fault detection', args.out); rows = []
     unit = spike.expected_tests(Path.cwd(), spike.UNIT)
+    lane.report['compatibility_edits'] = spike.compatible(Path.cwd()) if args.lane == 'simless' else []
     if args.lane == 'simless':
         source = Path(args.simless).resolve(); tool = source / '.build/release/simless'
         for name, command in [('simless-build', ['swift', 'build', '-c', 'release', '--package-path', source]), ('init', [tool, 'init'])]:

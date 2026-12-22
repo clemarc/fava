@@ -39,6 +39,18 @@ class Discovery(unittest.TestCase):
         self.assertGreaterEqual(len(spike.expected_tests(root, 'FavaUITests')), 13)
 
 
+class Compatibility(unittest.TestCase):
+    def test_only_annotates_test_classes_once(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'FavaUITests/AppUITests.swift'; path.parent.mkdir()
+            source = 'import XCTest\n\nfinal class AppUITests: XCTestCase {\n    func testOne() { XCTAssertTrue(false) }\n}\n'
+            path.write_text(source)
+            self.assertEqual(spike.compatible(Path(root)), ['FavaUITests/AppUITests.swift: @MainActor on the test class'])
+            self.assertEqual(path.read_text(), source.replace('final class', '@MainActor final class'))
+            self.assertEqual(spike.compatible(Path(root)), [])
+            self.assertEqual(spike.expected_tests(Path(root), 'FavaUITests'), {'FavaUITests/AppUITests/testOne'})
+
+
 class Verdict(unittest.TestCase):
     def test_all_expected_tests_passing_is_the_only_success(self):
         report = spike.evaluate(EXPECTED, result(testOne='passed', testTwo='passed'))
@@ -69,6 +81,7 @@ class Output(unittest.TestCase):
     def test_first_failure_is_recognised_in_simless_and_xcodebuild_output(self):
         for line in ['  FavaUITests/RunLibraryUITests/testA: RunLibraryUITests.swift:12: XCTAssertTrue failed',
                      '/x/FavaTests/RunTests.swift:3: error: -[FavaTests.RunTests testOne] : XCTAssertEqual failed',
+                     'error: building FavaUITests for simless failed (log: x)', '/x/RunTests.swift:6:13: error: cannot find x in scope',
                      '  CRASHED: FavaTests/RunTests/testOne: timed out']:
             self.assertTrue(spike.is_failure(line), line)
         for line in ['Running 2 UI test(s) on 1 host(s)', "Test Case '-[FavaTests.RunTests testOne]' passed (0.1 seconds)."]:

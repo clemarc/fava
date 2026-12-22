@@ -54,16 +54,16 @@ jobs:
       - name: Run Fava unit and UI tests through Simless
         run: python3 ../harness/.github/checks/simless_spike.py simless --simless ../simless --revision "$SIMLESS_REVISION" --warm
       - id: harness
-        name: Report whether tests executed, whatever their outcome
+        name: Report whether every suite executed, whatever the outcome
         if: always()
-        run: if grep -q '"executed":\ [1-9]' artifacts/spike/report.json; then echo "harness=ok" >> "$GITHUB_OUTPUT"; fi
+        run: if grep -q 'every_suite_executed.*true' ../out/report.json; then echo "harness=ok" >> "$GITHUB_OUTPUT"; fi
       - &upload
         name: Preserve synthetic diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ github.job }}-${{ strategy.job-index }}-attempt-${{ github.run_attempt }}
-          path: fava/artifacts/spike
+          path: out
           if-no-files-found: error
           retention-days: 14
   repeat:
