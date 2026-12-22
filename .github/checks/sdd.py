@@ -86,7 +86,7 @@ def task_paths(text):
 
 def governance_path(path):
     return (path.startswith(('.github/', '.agents/', '.specify/', 'tools/', 'docs/'))
-            or path in {'AGENTS.md', 'README.md', 'LICENSE', '.gitignore', '.linear.toml',
+            or path in {'AGENTS.md', 'GLOSSARY.md', 'README.md', 'LICENSE', '.gitignore', '.linear.toml',
                         'package.json', 'package-lock.json', 'skills-lock.json', '.codex/config.toml'})
 
 
