@@ -273,15 +273,45 @@ def staged_errors(root, base, message, context):
     return validate_commit(text, paths, lambda p: git(root, 'show', ':' + p))
 
 
-def issue_range(root, base, head, revisions, context):
+def clean_merge_message(root, base, head, context):
+    """Return (merge SHA, PR head message) for an untrailered owner merge.
+
+    The PR head's Issue or SDD-Type trailer covers the merge only when head
+    joins that PR to the previous main and its tree is Git's own merge result.
+    Every commit from the PR is still validated separately. PR runs and legacy
+    Spec/Task mappings do not qualify.
+    """
+    if context[1] is not None:
+        return None
+    try:
+        sha, *parents = git(root, 'rev-list', '--parents', '-n', '1', head).split()
+        if len(parents) != 2 or parents[0] != git(root, 'rev-parse', base + '^{commit}').strip():
+            return None
+        keys = {'Issue', 'SDD-Type', 'Spec', 'Task', 'Implements'}
+        if keys & set(trailers(git(root, 'show', '-s', '--format=%B', sha))):
+            return None
+        message = git(root, 'show', '-s', '--format=%B', parents[1])
+        if keys & set(trailers(message)) not in ({'Issue'}, {'SDD-Type'}):
+            return None
+        # Exits nonzero on conflicts, so a hand-resolved merge never qualifies.
+        merged = git(root, 'merge-tree', '--write-tree', *parents).strip()
+        return (sha, message) if merged == git(root, 'rev-parse', sha + '^{tree}').strip() else None
+    except subprocess.CalledProcessError:
+        return None
+
+
+def issue_range(root, base, head, revisions, context, inherited=None):
     target, branch = context
     match = re.fullmatch(r'issue/([1-9][0-9]*)', branch or '')
     issue = match[1] if match else None
     messages = [(sha, git(root, 'show', '-s', '--format=%B', sha)) for sha in revisions]
+    if inherited:
+        messages = [inherited if sha == inherited[0] else (sha, text) for sha, text in messages]
     if not issue and not any('Issue' in trailers(m) for _, m in messages):
         return None
     if not issue:
-        values = trailers(git(root, 'show', '-s', '--format=%B', head)).get('Issue', [])
+        text = inherited[1] if inherited else git(root, 'show', '-s', '--format=%B', head)
+        values = trailers(text).get('Issue', [])
         number = re.fullmatch(r'#([1-9][0-9]*)', values[0]) if len(values) == 1 else None
         if not number:
             return ['missing or invalid issue reference on head']
@@ -428,7 +458,8 @@ def validate_repo(root, base=None, head='HEAD', message=None, preparation_pr=Non
                     except subprocess.CalledProcessError: errors.append(f'{p}: implementation must follow a merged specification and planning PR')
         # Source work requires an already approved breakdown in the base.
         revisions = git(root, 'rev-list', '--reverse', f'{base}..{head}').splitlines()
-        issue_result = issue_range(root, base, head, revisions, context)
+        inherited = clean_merge_message(root, base, head, context)
+        issue_result = issue_range(root, base, head, revisions, context, inherited)
         if issue_result is not None:
             return errors + issue_result
         for sha in revisions:
@@ -469,6 +500,7 @@ def validate_repo(root, base=None, head='HEAD', message=None, preparation_pr=Non
             read = lambda p: git(root, 'show', f'{sha}:{p}')
             from reconciliation import commit_message
             message_text = commit_message(root, base, head, sha, git)
+            if inherited and sha == inherited[0]: message_text = inherited[1]
             errors += [f'commit {sha[:12]}: {e}' for e in validate_commit(message_text, paths, read)]
     return errors
 

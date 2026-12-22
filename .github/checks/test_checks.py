@@ -128,6 +128,88 @@ class RepositoryTests(unittest.TestCase):
         self.commit('process')
         self.assertTrue(sdd.validate_repo(self.root, base, context=('main', None)))
 
+    def merge(self, base, branch, message, edit=None):
+        self.git('checkout', '-q', '--detach', base)
+        self.git('merge', '--no-commit', '--no-ff', branch)
+        if edit: self.put(*edit)
+        self.git('add', '.')
+        self.git('-c', 'commit.gpgsign=false', 'commit', '-qm', message)
+
+    def governance_branch(self):
+        base = self.git('rev-parse', 'HEAD')
+        self.git('checkout', '-qb', 'governance')
+        self.put('docs/note.md', 'reviewed')
+        self.commit('process')
+        return base
+
+    def test_clean_owner_merge_needs_no_trailer(self):
+        base = self.governance_branch()
+        for message in ('Merge title (#1)', 'Merge title (#1)\n\nSDD-Type: process\n\n---\n_Tool footer_'):
+            with self.subTest(message=message):
+                self.merge(base, 'governance', message)
+                for context in [('main', None), (None, None)]:
+                    self.assertEqual([], sdd.validate_repo(self.root, base, context=context))
+                self.assertTrue(sdd.validate_repo(self.root, base, context=('main', 'governance')))
+
+    def test_untrailered_merge_still_fails_when_unsafe(self):
+        base = self.governance_branch()
+        for edit in [('docs/note.md', 'changed while merging'), ('docs/extra.md', 'added while merging')]:
+            with self.subTest(edit=edit):
+                self.merge(base, 'governance', 'Merge title', edit)
+                self.assertTrue(sdd.validate_repo(self.root, base, context=('main', None)))
+        self.merge(base, 'governance', 'Merge title\n\nSDD-Type: imaginary')
+        self.assertTrue(sdd.validate_repo(self.root, base, context=('main', None)))
+        self.git('checkout', '-q', 'governance')
+        self.git('-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-qm', 'no trailer')
+        self.put('docs/last.md', 'valid tip')
+        self.commit('process')
+        self.merge(base, 'governance', 'Merge title')
+        self.assertTrue(sdd.validate_repo(self.root, base, context=('main', None)))
+        self.git('checkout', '-q', '--detach', base)
+        self.put('docs/direct.md', 'single parent')
+        self.git('add', '.')
+        self.git('-c', 'commit.gpgsign=false', 'commit', '-qm', 'no trailer')
+        self.assertTrue(sdd.validate_repo(self.root, base, context=('main', None)))
+
+    def test_untrailered_merge_keeps_path_and_legacy_rules(self):
+        base = self.git('rev-parse', 'HEAD')
+        self.git('checkout', '-qb', 'source')
+        self.put('Fava/Demo.swift', '// synthetic')
+        self.commit('tooling')
+        self.put('docs/note.md', 'valid tip')
+        self.commit('process')
+        self.merge(base, 'source', 'Merge title')
+        errors = sdd.validate_repo(self.root, base, context=('main', None))
+        self.assertTrue(any(self.git('rev-parse', 'HEAD')[:12] in e for e in errors))
+        self.git('checkout', '-qb', 'legacy', base)
+        self.put('docs/legacy.md', 'mapped')
+        self.git('add', '.')
+        self.git('-c', 'commit.gpgsign=false', 'commit', '-qm',
+                 'legacy\n\nSDD-Type: planning\nTask: T001')
+        self.merge(base, 'legacy', 'Merge title')
+        errors = sdd.validate_repo(self.root, base, context=('main', None))
+        self.assertTrue(any(self.git('rev-parse', 'HEAD')[:12] in e for e in errors))
+
+    def test_untrailered_issue_merge(self):
+        self.put('.specify/memory/constitution.md', '**Version**: 4.0.0 | fixture')
+        base = self.commit('process')
+        self.git('checkout', '-qb', 'issue/12')
+        self.put('Fava/Demo.swift', '// synthetic')
+        self.git('add', '.')
+        self.git('-c', 'commit.gpgsign=false', 'commit', '-qm', 'Demo\n\nIssue: #12')
+        self.merge(base, 'issue/12', 'Merge title (#1)')
+        self.assertEqual([], sdd.validate_repo(self.root, base, context=('main', None)))
+        self.merge(base, 'issue/12', 'Merge title', ('Fava/Demo.swift', '// edited while merging'))
+        self.assertTrue(sdd.validate_repo(self.root, base, context=('main', None)))
+        self.merge(base, 'issue/12', 'Merge title\n\nIssue: #13')
+        self.assertTrue(sdd.validate_repo(self.root, base, context=('main', None)))
+        self.git('checkout', '-q', 'issue/12')
+        self.put('docs/note.md', 'mixed')
+        self.git('add', '.')
+        self.git('-c', 'commit.gpgsign=false', 'commit', '-qm', 'Mixed\n\nIssue: #12')
+        self.merge(base, 'issue/12', 'Merge title')
+        self.assertTrue(sdd.validate_repo(self.root, base, context=('main', None)))
+
     def test_issue_update_from_main_excludes_only_approved_paths(self):
         self.put('.specify/memory/constitution.md', '**Version**: 4.0.0 | fixture')
         start = self.commit('process')

@@ -117,12 +117,26 @@ Exceptions cannot cover application source/tests or unknown paths. Spec artifact
 changes require a spec lifecycle type rather than a generic tooling/process type.
 Reconciliation only permits `_system` and governance paths. SDD-Type records
 intent; the validator also examines paths and enforces frozen contracts. Human
-review verifies that the exception accurately describes the change. The owner must
-preserve the applicable trailers in merge commit messages; main-push CI validates
-them independently too. Retain two-parent merges and reviewed task history as
+review verifies that the exception accurately describes the change. Merge commits
+follow the [merge message rules](#owner-merge-message-handoff). Retain two-parent merges and reviewed task history as
 required by SDD v2; do not squash or rebase away that evidence.
 
 ### Owner merge message handoff
+
+For issue and governance PRs, any merge title and body will do, including an empty
+body. On the main push, `sdd.py` applies the PR head's `Issue` or `SDD-Type` trailer
+to the merge commit when all of these hold:
+
+- The commit joins the PR to the previous main and has no trailer of its own.
+- Its tree is exactly what Git produces when merging the two, with no manual edits
+  or conflict resolution.
+- The PR head carries only an `Issue` or an `SDD-Type` trailer.
+
+Every PR commit still needs its own valid trailer. The merge's paths are checked
+against the applied one. A trailer written on the merge is validated as written. If
+a merge fails one of these conditions, it needs a correct trailer.
+
+The rest of this section applies only to historical SDD merges.
 
 PR-head CI cannot validate the future owner merge message. GitHub's generated
 merge title/body may contain the PR description without the commit's trailers.

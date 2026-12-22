@@ -3,7 +3,7 @@ name: fava-ci-verify
 description: Verify and deliver a scoped Fava change from Codex Cloud through signed GitHub commits, a pull request and the latest applicable CI checks, with lifecycle-specific destinations and no main merge.
 ---
 
-For issue PRs follow `docs/process/issue-delivery.md` and `AGENTS.md`. Verify the approved issue, complete diff, signed history, current CI, independent review and device results. The lifecycle and mapping instructions below apply only to historical SDD work. Keep shared safety checks. No Linear operations.
+For issue PRs follow `docs/process/issue-delivery.md` and `AGENTS.md`. Verify the approved issue, complete diff, signed history, current CI, independent review and device results. The lifecycle and mapping instructions below apply only to historical SDD work. Keep shared safety checks. Owner merges need no trailer or prepared message; see `docs/process/ci-and-agent-verification.md`. No Linear operations.
 
 Read `AGENTS.md`, `.specify/memory/constitution.md`,
 `docs/process/sdd-playbook.md` and `docs/process/ci-and-agent-verification.md`.
