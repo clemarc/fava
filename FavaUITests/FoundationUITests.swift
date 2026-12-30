@@ -74,8 +74,11 @@ final class FoundationUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         app.activate()
         XCTAssertTrue(app.staticTexts["access-status"].label.contains("in progress"))
-        app.buttons["open-library"].tap()
-        XCTAssertTrue(app.navigationBars["Run library"].exists)
+        let library = app.buttons["open-library"]
+        expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: library)
+        waitForExpectations(timeout: 3)
+        library.tap()
+        XCTAssertTrue(app.navigationBars["Run library"].waitForExistence(timeout: 3))
     }
 
     func testActionsReachableAtEveryDynamicTypeSize() {
