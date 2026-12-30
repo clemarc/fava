@@ -97,17 +97,24 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Evaluate all applicable mandatory jobs
         env:
+          GH_TOKEN: ${{ github.token }}
+          MAC_APP_ID: ${{ vars.FAVA_MAC_CHECK_APP_ID }}
           SDD_RESULT: ${{ needs.sdd-quality.result }}
           TOOLING_RESULT: ${{ needs.tooling-validation.result }}
           CHANGES_RESULT: ${{ needs.changes.result }}
           NATIVE_RESULT: ${{ needs.ios-build-test.result }}
           NATIVE_STATE: ${{ needs.changes.outputs.state }}
         run: |
-          python3 .github/checks/aggregate.py --sdd "$SDD_RESULT" --tooling "$TOOLING_RESULT" --changes "$CHANGES_RESULT" --native "$NATIVE_RESULT" --state "$NATIVE_STATE"
+          python3 .github/checks/aggregate.py --sdd "$SDD_RESULT" --tooling "$TOOLING_RESULT" --changes "$CHANGES_RESULT" --native "$NATIVE_RESULT" --state "$NATIVE_STATE" --mac-app-id "$MAC_APP_ID"
