@@ -45,3 +45,7 @@ The workflow linter moves from actionlint 1.7.7 to 1.7.12 because the older rele
 does not recognize macos-26. The release notes and runner-label source were reviewed;
 the Linux archive is pinned to its verified SHA-256. Runner-label validation stays
 enabled, with no custom-label exception or new credential dependency.
+
+[ADR-006](006-owner-mac-native-verification.md) proposes replacing the
+hosted native jobs with owner Mac evidence after a side-by-side rehearsal
+and separate owner cutover approval.

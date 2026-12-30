@@ -32,6 +32,13 @@ Use after constitution 4.0.0 adoption and successful main CI.
    Owner accepts and merge-commits only after all applicable gates pass.
    Verify the merge, main CI and actual outcome before closing the issue.
 
+## Owner Mac rehearsal
+
+For the governance rehearsal in [issue #64](https://github.com/clemarc/fava/issues/64),
+follow the [Mac verification runbook](mac-native-verification.md). The rehearsal
+requires both hosted native jobs and the owner Mac check on the same published
+revision. A separate owner-approved cutover controls removal of hosted macOS.
+
 ## First issue
 
 Use the [partial delivery boundary](lightweight-delivery-rfc.md) and link #39.
