@@ -7,6 +7,10 @@ XCODE_VERSION = '26.6'
 FAMILIES = ('iPhone', 'iPad')
 
 
+class StaleEvidence(ValueError):
+    """GitHub confirmed that the reported revision or target has moved."""
+
+
 def sha(value):
     return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{40}', value) is not None
 

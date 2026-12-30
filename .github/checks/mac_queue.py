@@ -1,4 +1,5 @@
 """Pass a completed simulator report to a credential-isolated local publisher."""
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -6,7 +7,7 @@ import re
 import stat
 import tempfile
 
-from mac_evidence import sha, validate_report
+from mac_evidence import StaleEvidence, sha, validate_report
 
 
 MAX_REQUEST_BYTES = 16_384
@@ -61,8 +62,16 @@ def drain(inbox, state, runner_uid, publish):
         try:
             branch, report = read_request(path, runner_uid)
             receipt = state / f"{report['head']}-{report['base']}.json"
-            if not receipt.exists():
+            branch_id = sha256(branch.encode()).hexdigest()
+            stale = state / f'{receipt.stem}-{branch_id}.stale'
+            if receipt.exists() or stale.exists():
+                continue
+            try:
                 check_url = publish(branch, report)
-                receipt.write_text(json.dumps({'branch': branch, 'check': check_url}) + '\n')
+            except StaleEvidence as error:
+                stale.write_text(f'{branch}: {error}\n')
+                print(f'Publisher retired {path.name}: {error}', flush=True)
+                continue
+            receipt.write_text(json.dumps({'branch': branch, 'check': check_url}) + '\n')
         except (ValueError, OSError, KeyError, TypeError) as error:
             print(f'Publisher skipped {path.name}: {error}', flush=True)

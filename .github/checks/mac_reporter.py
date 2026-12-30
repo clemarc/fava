@@ -14,7 +14,7 @@ import tempfile
 import time
 from urllib.parse import quote
 
-from mac_evidence import CHECK_NAME, FAMILIES, XCODE_VERSION, sha, validate_report
+from mac_evidence import CHECK_NAME, FAMILIES, XCODE_VERSION, StaleEvidence, sha, validate_report
 from mac_queue import drain, submit
 
 
@@ -50,6 +50,12 @@ def simulator_result(bundle, family):
     return {'name': device['modelName'], 'os': device['osVersion'], **counts}
 
 
+class GitHubApiError(ValueError):
+    def __init__(self, method, status):
+        super().__init__(f'GitHub API {method} failed with HTTP {status}')
+        self.status = status
+
+
 def api(method, route, *, token=None, payload=None):
     headers = {'User-Agent': 'Fava-Mac-reporter', 'Accept': 'application/vnd.github+json',
                'X-GitHub-Api-Version': '2022-11-28'}
@@ -62,7 +68,7 @@ def api(method, route, *, token=None, payload=None):
         connection.request(method, route, json.dumps(payload) if payload is not None else None, headers)
         response = connection.getresponse()
         if not 200 <= response.status < 300:
-            raise ValueError(f'GitHub API {method} failed with HTTP {response.status}')
+            raise GitHubApiError(method, response.status)
         return json.load(response)
     finally:
         connection.close()
@@ -86,9 +92,14 @@ def installation_token(app_id, installation_id, key):
 
 
 def check_publication(branch, head, base):
-    tip = api('GET', f'/repos/{REPO}/git/ref/heads/{quote(branch, safe="/")}')['object']['sha']
+    try:
+        tip = api('GET', f'/repos/{REPO}/git/ref/heads/{quote(branch, safe="/")}')['object']['sha']
+    except GitHubApiError as error:
+        if error.status == 404 and branch != 'main':
+            raise StaleEvidence('the tested branch no longer exists') from error
+        raise
     if tip != head:
-        raise ValueError('the requested SHA is no longer the published branch tip')
+        raise StaleEvidence('the requested SHA is no longer the published branch tip')
     commit = api('GET', f'/repos/{REPO}/commits/{head}')
     head_info = commit['commit']
     verification = head_info['verification']
@@ -96,9 +107,9 @@ def check_publication(branch, head, base):
         raise ValueError('the published commit does not have a verified signature')
     if branch == 'main':
         if commit['parents'][0]['sha'] != base:
-            raise ValueError('fresh main evidence must bind to the first parent')
+            raise StaleEvidence('fresh main evidence must bind to the first parent')
     elif api('GET', f'/repos/{REPO}/git/ref/heads/main')['object']['sha'] != base:
-        raise ValueError('the requested target is no longer current main')
+        raise StaleEvidence('the requested target is no longer current main')
     return head_info['tree']['sha']
 
 

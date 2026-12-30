@@ -32,9 +32,10 @@ The login that runs Xcode must have an active desktop session for UI tests.
 
 The publisher reads reports from
 `/Library/Application Support/Fava Mac Publisher/inbox` and records successful
-publication in its private state directory. It retries queued reports, checks
-the current signed head and target before posting, and skips already published
-revisions. The submitter must still verify the check URL on GitHub. Inspect
+publication in its private state directory. It retries temporary failures and
+retires reports when GitHub confirms that their branch is gone or that the head
+or target has moved. It skips already published revisions. Verify the resulting
+check on GitHub. Inspect
 the service with `sudo launchctl print system/org.fava.mac-publisher` and its
 logs under `/Library/Application Support/Fava Mac Publisher/state`.
 
