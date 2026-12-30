@@ -10,23 +10,41 @@
    disabled. Grant repository **Checks: Read and write** and install it only on
    `clemarc/fava`. Record the App ID from its settings and the installation ID
    from the installation URL. Generate a private key. [GitHub App setup][app]
-3. Store the key outside the repository in a private directory (`chmod 700`)
-   and restrict the key file to the account that publishes results
-   (`chmod 600`). Run simulator tests under a separate macOS account that
-   cannot read the key. Set Actions
-   repository variable `FAVA_MAC_CHECK_APP_ID` to the numeric App ID. Export
-   these values in the local reporter shell. Use the path to the key file.
+3. Set the Actions repository variable `FAVA_MAC_CHECK_APP_ID` to the numeric
+   App ID. Keep the downloaded key in an owner-only directory (`chmod 700`)
+   outside the checkout, with mode `600`.
 
-   ```sh
-   export FAVA_MAC_CHECK_APP_ID=123456
-   export FAVA_MAC_CHECK_INSTALLATION_ID=789012
-   export FAVA_MAC_CHECK_KEY_FILE="$HOME/.config/fava/mac-check.pem"
-   ```
+## Install the background publisher
 
-To rotate the key, create a new key in the App settings, install it with the
-same file restrictions and point the reporter to it. Verify a successful check
-with the new key, then revoke the old key and remove its local copy. Rotate the
-key immediately if it is exposed. The App ID remains the same.
+Run the reviewed installer once from the signed checkout. Replace the sample
+IDs and use the absolute path to the downloaded key. Authenticate at the local
+`sudo` prompt.
+
+```sh
+sudo /bin/bash tools/github/install-mac-publisher.sh \
+  "$(id -un)" 123456 789012 "$HOME/.config/fava/mac-check.pem"
+```
+
+The installer moves the key into the publisher's private directory and tests
+that the simulator login cannot read it. The service account has no interactive
+login. macOS starts the publisher independently of the simulator login.
+The login that runs Xcode must have an active desktop session for UI tests.
+
+The publisher reads reports from
+`/Library/Application Support/Fava Mac Publisher/inbox` and records successful
+publication in its private state directory. It retries queued reports, checks
+the current signed head and target before posting, and skips already published
+revisions. The submitter must still verify the check URL on GitHub. Inspect
+the service with `sudo launchctl print system/org.fava.mac-publisher` and its
+logs under `/Library/Application Support/Fava Mac Publisher/state`.
+
+To pause publication, run `sudo launchctl bootout system/org.fava.mac-publisher`.
+To restart it, run
+`sudo launchctl bootstrap system /Library/LaunchDaemons/org.fava.mac-publisher.plist`.
+To rotate the key, pause the service, install the new key as
+`_fava_publisher:_fava_publisher` with mode `600` in its credentials directory,
+then restart the service and verify a successful check before revoking the old
+key in GitHub.
 
 ## Verify a published revision
 
@@ -45,25 +63,16 @@ head_sha=$(git rev-parse HEAD)
 base_sha=$(git rev-parse origin/main)
 python3 .github/checks/mac_reporter.py test \
   --branch "$branch" --head "$head_sha" --base "$base_sha" \
-  --results "$HOME/.local/state/fava/mac-ci"
+  --results "$HOME/.local/state/fava/mac-ci" \
+  --inbox "/Library/Application Support/Fava Mac Publisher/inbox"
 ```
 
-The test command prints the path to a private results directory with logs,
-`.xcresult` bundles and, after both families pass, `report.json`. Review both
-bundles and transfer the report file locally to the publishing account.
-From an owner-reviewed checkout with the reporter and the App configuration,
-publish the report with the same branch, head and base values used for testing.
-
-```sh
-python3 .github/checks/mac_reporter.py publish \
-  --branch "$branch" --head "$head_sha" --base "$base_sha" \
-  --report /path/to/reviewed/report.json
-```
-
-The publisher prints the GitHub check link. Retain the local diagnostics through
-review and rehearsal. Open the PR after both simulator runs pass and the signed
-revision and App check agree. Refresh verification whenever the head or target
-changes.
+The test command keeps logs, `.xcresult` bundles and `report.json` in a private
+results directory. It queues a report only after both families pass. The
+publisher posts it without another login or approval. Retain the local
+diagnostics through review and rehearsal. Open the PR after both simulator
+runs pass and the signed revision and App check agree. Refresh verification
+whenever the head or target changes.
 
 If evidence arrives after a PR opens, use **Re-run all jobs** on its existing
 Fava CI run. The Linux gate rereads the App check and current main. Review the
@@ -73,8 +82,8 @@ identity, rerun CI for all open PRs before merging any of them.
 
 For fresh post-merge evidence, check out the published main commit, pass
 `--branch main`, supply its SHA to `--head` and its first parent to `--base`.
-Use these values for both commands. Rerun the corresponding main-push workflow
-after its App check appears.
+Queue the result and rerun the corresponding main-push workflow after its App
+check appears.
 
 ## Record the rehearsal
 

@@ -15,6 +15,7 @@ import time
 from urllib.parse import quote
 
 from mac_evidence import CHECK_NAME, FAMILIES, XCODE_VERSION, sha, validate_report
+from mac_queue import drain, submit
 
 
 REPO = 'clemarc/fava'
@@ -182,18 +183,27 @@ def test_revision(args):
         report_path = run_dir / 'report.json'
         report_path.write_text(json.dumps(report, indent=2) + '\n')
         print(f'Report ready for the owner to publish: {report_path}')
+        if args.inbox:
+            submit(args.inbox, args.branch, report)
+            print('Queued the report for the background publisher.')
 
 
 def publish_report(args):
-    tree = checked_revision(args)
     report = json.loads(args.report.read_text())
+    tree = report.get('tree') if isinstance(report, dict) else None
     validate_report(report, args.head, args.base, tree)
+    source = Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], text=True).strip()).resolve()
+    print('Published:', publish_evidence(args.branch, report, source))
+
+
+def publish_evidence(branch, report, source=None):
+    tree = checked_revision(argparse.Namespace(branch=branch, head=report['head'], base=report['base']))
+    validate_report(report, report['head'], report['base'], tree)
     xcode, build, devices = report['xcode'], report['build'], report['devices']
     app_id = os.environ['FAVA_MAC_CHECK_APP_ID']
     installation_id = os.environ['FAVA_MAC_CHECK_INSTALLATION_ID']
     if any(not re.fullmatch(r'[1-9][0-9]*', value) for value in (app_id, installation_id)):
         raise ValueError('configure numeric GitHub App and installation IDs')
-    source = Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], text=True).strip()).resolve()
     key = Path(os.environ['FAVA_MAC_CHECK_KEY_FILE']).expanduser().resolve()
     key_stat = key.stat()
     if (source in key.parents or not stat.S_ISREG(key_stat.st_mode)
@@ -201,7 +211,7 @@ def publish_report(args):
         raise ValueError('use an owner-only App key file outside the checkout')
 
     completed = api('POST', CHECKS, token=installation_token(app_id, installation_id, key), payload={
-        'name': CHECK_NAME, 'head_sha': args.head, 'status': 'completed', 'conclusion': 'success',
+        'name': CHECK_NAME, 'head_sha': report['head'], 'status': 'completed', 'conclusion': 'success',
         'output': {'title': 'iPhone and iPad simulator tests passed',
                    'summary': f'Xcode {xcode} ({build}). ' + '; '.join(
                        f"{d['name']} iOS {d['os']}: {d['unit']} unit, {d['ui']} UI"
@@ -209,9 +219,9 @@ def publish_report(args):
                    'text': json.dumps(report)},
     })
     if (completed.get('status') != 'completed' or completed.get('conclusion') != 'success'
-            or completed.get('head_sha') != args.head or (completed.get('app') or {}).get('id') != int(app_id)):
+            or completed.get('head_sha') != report['head'] or (completed.get('app') or {}).get('id') != int(app_id)):
         raise ValueError('GitHub did not confirm the completed App check')
-    print('Published:', completed['html_url'])
+    return completed['html_url']
 
 
 def main():
@@ -219,18 +229,25 @@ def main():
     subcommands = parser.add_subparsers(dest='command', required=True)
     test = subcommands.add_parser('test', help='run both simulators without the App key')
     publish = subcommands.add_parser('publish', help='publish reviewed evidence using the App key')
+    background = subcommands.add_parser('publish-pending', help='publish reports queued by the simulator account')
     for command in (test, publish):
         command.add_argument('--branch', required=True)
         command.add_argument('--head', required=True)
         command.add_argument('--base', required=True)
     test.add_argument('--results', type=Path, required=True)
+    test.add_argument('--inbox', type=Path)
     publish.add_argument('--report', type=Path, required=True)
+    background.add_argument('--inbox', type=Path, required=True)
+    background.add_argument('--state', type=Path, required=True)
+    background.add_argument('--runner-uid', type=int, required=True)
     args = parser.parse_args()
     try:
         if args.command == 'test':
             test_revision(args)
-        else:
+        elif args.command == 'publish':
             publish_report(args)
+        else:
+            drain(args.inbox, args.state, args.runner_uid, publish_evidence)
     except KeyError as error:
         raise SystemExit(f'Missing required configuration or result field {error}') from None
     except (ValueError, OSError, subprocess.CalledProcessError, http.client.HTTPException) as error:

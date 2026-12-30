@@ -16,8 +16,9 @@ controls the key and chooses which signed, reviewed-for-execution revisions to
 test. The Mac trusts the code it runs. A signed commit identifies the
 published revision and does not attest to the code's behavior. Use dedicated
 synthetic simulators and run only code the owner has inspected. The test
-account cannot read the publishing account’s App key. The owner reviews the
-local bundles before sharing the report with the publisher.
+account cannot read the publishing service’s App key. The owner authorizes
+the simulator account to queue reports from reviewed revisions. A background
+service with a separate, non-interactive identity verifies and posts them.
 
 The reporter verifies the published tip and signature, creates a fresh checkout,
 runs the same Xcode harness once per simulator family and reads the resulting
