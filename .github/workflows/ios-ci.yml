@@ -1,5 +1,6 @@
-name: Native iOS validation
+name: Optional hosted iOS validation
 on:
+  workflow_dispatch:
   workflow_call:
 permissions:
   contents: read
