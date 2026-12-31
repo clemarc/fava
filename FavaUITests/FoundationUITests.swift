@@ -54,7 +54,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertTrue(app.buttons["request-access"].isEnabled)
             XCTAssertEqual(app.buttons["request-access"].label, "Retry HealthKit request")
             app.buttons["open-library"].tap()
-            XCTAssertTrue(app.navigationBars["Run library"].exists)
+            XCTAssertTrue(app.navigationBars["Run library"].waitForExistence(timeout: 3))
             app.terminate()
         }
     }
@@ -64,7 +64,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["request-access"].isEnabled)
         XCTAssertTrue(app.staticTexts["access-status"].label.contains("unavailable"))
         app.buttons["open-library"].tap()
-        XCTAssertTrue(app.navigationBars["Run library"].exists)
+        XCTAssertTrue(app.navigationBars["Run library"].waitForExistence(timeout: 3))
     }
 
     func testActiveRequestDisablesActionAndBackgroundReturnPreservesNavigation() {
@@ -93,7 +93,7 @@ final class FoundationUITests: XCTestCase {
             reveal(library, in: app)
             XCTAssertTrue(library.isHittable, category)
             library.tap()
-            XCTAssertTrue(app.navigationBars["Run library"].exists)
+            XCTAssertTrue(app.navigationBars["Run library"].waitForExistence(timeout: 3))
             app.terminate()
         }
     }
