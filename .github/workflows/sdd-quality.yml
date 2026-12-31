@@ -87,13 +87,9 @@ jobs:
           else
             python3 .github/checks/native.py classify
           fi
-  ios-build-test:
-    needs: changes
-    if: needs.changes.outputs.native == 'true'
-    uses: ./.github/workflows/ios-ci.yml
   ci-required:
     name: ci-required
-    needs: [sdd-quality, tooling-validation, changes, ios-build-test]
+    needs: [sdd-quality, tooling-validation, changes]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -114,7 +110,6 @@ jobs:
           SDD_RESULT: ${{ needs.sdd-quality.result }}
           TOOLING_RESULT: ${{ needs.tooling-validation.result }}
           CHANGES_RESULT: ${{ needs.changes.result }}
-          NATIVE_RESULT: ${{ needs.ios-build-test.result }}
           NATIVE_STATE: ${{ needs.changes.outputs.state }}
         run: |
-          python3 .github/checks/aggregate.py --sdd "$SDD_RESULT" --tooling "$TOOLING_RESULT" --changes "$CHANGES_RESULT" --native "$NATIVE_RESULT" --state "$NATIVE_STATE" --mac-app-id "$MAC_APP_ID"
+          python3 .github/checks/aggregate.py --sdd "$SDD_RESULT" --tooling "$TOOLING_RESULT" --changes "$CHANGES_RESULT" --state "$NATIVE_STATE" --mac-app-id "$MAC_APP_ID"

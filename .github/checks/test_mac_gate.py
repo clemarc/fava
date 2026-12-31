@@ -13,7 +13,7 @@ TREE = 'c' * 40
 APP_ID = 1234
 CHECK = 'Fava Mac simulators'
 OUTCOMES = {'sdd': 'success', 'tooling': 'success', 'changes': 'success',
-            'native': 'success', 'state': 'required'}
+            'state': 'required'}
 
 
 def check_run():
@@ -31,12 +31,12 @@ def check_run():
 
 
 class MacGateTests(unittest.TestCase):
-    def test_requires_hosted_and_current_mac_evidence_in_rehearsal(self):
+    def test_requires_current_mac_evidence_without_hosted_jobs(self):
         mac = lambda: ([check_run()], APP_ID, HEAD, BASE, TREE)
         with redirect_stdout(io.StringIO()):
             aggregate.evaluate(OUTCOMES, mac)
-            with self.assertRaisesRegex(ValueError, 'failed/cancelled'):
-                aggregate.evaluate(OUTCOMES | {'native': 'cancelled'}, mac)
+            with self.assertRaisesRegex(ValueError, 'Mac evidence'):
+                aggregate.evaluate(OUTCOMES)
 
     def test_rejects_an_invalid_check_and_accepts_evidence_added_later(self):
         def passes(runs):

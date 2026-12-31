@@ -103,3 +103,10 @@ check appears.
 
 [app]: https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app
 [adr]: ../decisions/006-owner-mac-native-verification.md
+
+## Hosted fallback after cutover
+
+Run **Optional hosted iOS validation** from the Actions tab on the branch you
+want to test. It runs both simulator families independently of `ci-required`.
+Use the [rollback procedure](../decisions/006-owner-mac-native-verification.md#cutover)
+to restore hosted validation as the required provider during a Mac outage.

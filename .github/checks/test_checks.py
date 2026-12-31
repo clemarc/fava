@@ -399,20 +399,18 @@ class NativeAndAggregateTests(unittest.TestCase):
         with self.assertRaises(ValueError): native.classify(specs, [], project)
 
     def test_fail_closed_aggregate(self):
-        self.assertTrue(aggregate.validate('success', 'success', 'success', 'success', 'required'))
+        self.assertTrue(aggregate.validate('success', 'success', 'success', 'required'))
         for state in ['onboarding', 'documentation', 'sdd-only']:
-            self.assertTrue(aggregate.validate('success', 'success', 'success', 'skipped', state))
-            self.assertFalse(aggregate.validate('success', 'success', 'success', 'success', state))
+            self.assertTrue(aggregate.validate('success', 'success', 'success', state))
             for gate in range(3):
                 results = ['success', 'success', 'success']
                 results[gate] = 'failure'
-                self.assertFalse(aggregate.validate(*results, 'skipped', state))
+                self.assertFalse(aggregate.validate(*results, state))
         for bad in ['failure', 'cancelled', 'skipped', '', 'missing']:
-            self.assertFalse(aggregate.validate(bad, 'success', 'success', 'success', 'required'))
-            self.assertFalse(aggregate.validate('success', bad, 'success', 'success', 'required'))
-            self.assertFalse(aggregate.validate('success', 'success', bad, 'success', 'required'))
-            self.assertFalse(aggregate.validate('success', 'success', 'success', bad, 'required'))
-        self.assertFalse(aggregate.validate('success', 'success', 'success', 'skipped', ''))
+            self.assertFalse(aggregate.validate(bad, 'success', 'success', 'required'))
+            self.assertFalse(aggregate.validate('success', bad, 'success', 'required'))
+            self.assertFalse(aggregate.validate('success', 'success', bad, 'required'))
+        self.assertFalse(aggregate.validate('success', 'success', 'success', ''))
 
 
 if __name__ == '__main__': unittest.main()

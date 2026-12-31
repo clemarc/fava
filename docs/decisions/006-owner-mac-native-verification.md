@@ -60,3 +60,13 @@ workflow and hosted requirement in a signed, owner-reviewed rollback PR. Use
 the pre-rehearsal hosted-only gate if the Mac evidence path is unavailable.
 Keep the `ci-required` job name and branch protections. Confirm both hosted
 simulators and Linux checks on the rollback PR before the owner merges it.
+
+## Cutover
+
+The side-by-side rehearsal passed on #67. Its main run reused the exact Mac
+evidence, and both hosted jobs were abandoned before running a step. The owner
+authorized proceeding. Native changes require Mac iPhone and iPad evidence.
+The hosted workflow is available through manual dispatch. To restore hosted
+validation as the required provider during a Mac outage, submit an owner-reviewed
+rollback PR restoring the hosted-only gate from the parent of the #67 merge.
+Keep Linux checks, the Actions source for `ci-required`, and branch protections.

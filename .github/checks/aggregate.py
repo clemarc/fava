@@ -9,12 +9,10 @@ import subprocess
 from mac_evidence import CHECK_NAME, require_check, sha, trusted_checks
 
 
-def validate(sdd, tooling, changes, native, state):
-    if (sdd, tooling, changes) != ('success', 'success', 'success'):
-        return False
-    if state == 'required':
-        return native == 'success'
-    return state in {'onboarding', 'documentation', 'sdd-only'} and native == 'skipped'
+def validate(sdd, tooling, changes, state):
+    return (sdd, tooling, changes) == ('success', 'success', 'success') and state in {
+        'required', 'onboarding', 'documentation', 'sdd-only',
+    }
 
 
 def gh_api(path, *, pages=False, fields=()):
@@ -94,7 +92,9 @@ def collect_mac_inputs(app_id):
 
 
 def evaluate(outcomes, mac_inputs=None):
-    if outcomes['state'] == 'required' and mac_inputs is not None:
+    if outcomes['state'] == 'required':
+        if mac_inputs is None:
+            raise ValueError('required Mac evidence is missing')
         report = require_check(*mac_inputs())
         print('Verified simulator evidence:', json.dumps(report, sort_keys=True))
     if not validate(**outcomes):
@@ -103,7 +103,7 @@ def evaluate(outcomes, mac_inputs=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for key in ['sdd', 'tooling', 'changes', 'native', 'state']:
+    for key in ['sdd', 'tooling', 'changes', 'state']:
         parser.add_argument('--' + key, required=True)
     parser.add_argument('--mac-app-id')
     args = vars(parser.parse_args())
