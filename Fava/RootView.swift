@@ -4,8 +4,13 @@ import UIKit
 struct RootView: View {
     @ObservedObject var access: HealthAccessModel
     @EnvironmentObject private var ingestion: RunIngestionModel
-    @State private var libraryVisible = false
+    @EnvironmentObject private var settings: DistanceSettings
+    @EnvironmentObject private var selection: RunSelection
+    @ObservedObject var launch: LaunchContext
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
+    @State private var showingSettings = false
 
     var body: some View {
         NavigationStack {
@@ -13,23 +18,19 @@ struct RootView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     Text("Your running workouts, together.").font(.title).bold()
                     Text("Fava helps you browse running workouts from Apple Health on your iPhone and iPad.")
-                    Text("Workout-record read access lets Fava use your running workouts. You choose when to request access. Fava does not write health data.")
-                    Text(access.state.message)
-                        .accessibilityIdentifier("access-status")
-                    if access.state == .requesting {
-                        ProgressView("Request in progress")
+                    if let message = ingestion.localRecoveryMessage {
+                        Text(message).accessibilityIdentifier("setup-local-recovery")
+                        Button("Retry saved history", action: launch.retryLocalLoad)
+                            .disabled(ingestion.isTransportActive)
+                            .accessibilityIdentifier("setup-retry-saved-history")
+                    } else {
+                        Text(RunLibraryPresentation.savedObservation(ingestion.savedHistory, isPrior: ingestion.isPriorSavedObservation,
+                                                                   locale: locale, timeZone: timeZone))
+                            .accessibilityIdentifier("setup-saved-provenance")
                     }
-                    Button(action: access.request) {
-                        Text(access.state == .failed || access.state == .cancelled ? "Retry HealthKit request" : "Request HealthKit access")
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!access.canRequest)
-                    .accessibilityIdentifier("request-access")
+                    HealthAccessContent(access: access)
                     Button("Run library") {
-                        guard !libraryVisible else { return }
-                        libraryVisible = true
-                        ingestion.requestRead()
+                        launch.enterLibrary()
                     }
                     .accessibilityIdentifier("open-library")
                 }
@@ -38,13 +39,46 @@ struct RootView: View {
                 .frame(maxWidth: .infinity)
             }
             .navigationTitle("Fava")
-            .navigationDestination(isPresented: $libraryVisible) { RunLibraryView() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Settings", systemImage: "gearshape", action: openSettings)
+                        .accessibilityIdentifier("open-settings")
+                }
+            }
+            .navigationDestination(isPresented: Binding(
+                get: { launch.route == .library },
+                set: { if !$0 { launch.leaveLibrary() } }
+            )) {
+                RunLibraryView(openSettings: openSettings).task { launch.startInitialEntry() }
+            }
         }
+        .sheet(isPresented: $showingSettings) {
+            SettingsView(settings: settings, access: access, onDone: { showingSettings = false },
+                         onClearHistory: clearLocalHistory)
+        }
+        #if DEBUG
+        .safeAreaInset(edge: .bottom) {
+            if ProcessInfo.processInfo.arguments.contains("--health-fixture") || ProcessInfo.processInfo.arguments.contains("--run-fixture") {
+                SyntheticLaunchEvidence(route: launch.route)
+            }
+        }
+        #endif
         .onChange(of: access.state) { _, value in
             UIAccessibility.post(notification: .announcement, argument: value.message)
         }
         .onChange(of: scenePhase) { _, value in
             if value == .active { access.updateAvailability() }
         }
+    }
+
+    private func openSettings() {
+        showingSettings = true
+    }
+
+    private func clearLocalHistory() -> Bool {
+        guard launch.clearLocalHistory() else { return false }
+        selection.clear()
+        UIAccessibility.post(notification: .announcement, argument: "Local run history cleared.")
+        return true
     }
 }
