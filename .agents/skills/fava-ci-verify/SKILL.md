@@ -44,14 +44,16 @@ invent missing feature artifacts or validation evidence.
      Cloud binding for GitHub GraphQL `createCommitOnBranch`. Use the inspected
      parent as `expectedHeadOid`. Inspect an ambiguous result or parent mismatch
      before retrying.
-   - **Local Mac** uses an authorized SSH or GPG signer. If signing is unavailable,
-     preserve the index and give the owner the branch, staged diff and exact
-     message, including its trailer. Resume after the owner signs and publishes.
-     The Mac CI GitHub App credential publishes check evidence.
+   - **Local Mac** uses an authorized SSH or GPG signer. If the signer is
+     unavailable, use an authorized local `gh` login with the same GraphQL
+     mutation. If neither path is available, preserve the index and give the
+     owner the branch, staged diff and exact message, including its trailer.
+     Resume after the owner signs and publishes. The Mac CI GitHub App
+     credential publishes check evidence.
 5. Before PR checks, verify the remote branch head and every introduced commit.
    Confirm authored identity, expected parent, message, complete tree and GitHub
-   Verified status. Cloud commits also require valid GitHub signing in the GraphQL
-   response. Stop if verification fails.
+   Verified status. Commits created through GraphQL also require valid GitHub
+   signing in the mutation response. Stop if verification fails.
 6. Resolve the lifecycle destination before publication: roadmap/specification,
    governance and final milestone → main; preparation/task/checkpoint → registered
    milestone branch. Use `docs/process/sdd-v2.md` and the shared milestone resolver.

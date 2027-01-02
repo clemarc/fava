@@ -10,9 +10,10 @@ are historical. Never resume R3.5, run Linear or infer acceptance from a merge.
   logs, screenshots and artifacts synthetic. Never expose credentials.
 - Use `.agents/skills/fava-ci-verify/SKILL.md` for delivery. In Codex Cloud use
   GitHub GraphQL `createCommitOnBranch`. On a local Mac use an authorized SSH
-  or GPG signer, or hand off the staged change to the owner. Verify every
-  published commit on GitHub. No unsigned fallback, direct main writes, agent
-  merges or auto-merge. Owner reviews governance too.
+  or GPG signer, or use the same mutation through an authorized local `gh`
+  login. If neither path is available, hand off the staged change to the owner.
+  Verify every published commit on GitHub. No unsigned fallback, direct main
+  writes, agent merges or auto-merge. Owner reviews governance too.
 - Monitor latest Actions, inspect actual failures and stop after three automatic
   correction rounds. Escalate with evidence, proposed fix, risks and owner decision.
   Refresh CI and independent review after head or target changes.

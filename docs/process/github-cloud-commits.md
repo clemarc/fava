@@ -69,8 +69,9 @@ check evidence. Keep it with the Mac publisher.
    `SDD-Type:` trailer for governance. Run the
    [staged message check](ci-and-agent-verification.md#local-checks-and-spec-kit)
    before signing.
-3. Run `git commit -S --cleanup=verbatim -F /path/to/message.txt`. On signing
-   failure, use the owner handoff below. Before pushing, check the actual
+3. Run `git commit -S --cleanup=verbatim -F /path/to/message.txt`. If the signer
+   is unavailable, use the local `gh` fallback or the owner handoff below.
+   Before pushing, check the actual
    signer with `git verify-commit HEAD` and compare the commit's identity,
    parent, message and tree with the recorded intent. SSH verification needs
    a trusted `gpg.ssh.allowedSignersFile` outside the checkout mapping the
@@ -79,6 +80,32 @@ check evidence. Keep it with the Mac publisher.
    on `origin`, for example `git push origin SIGNED_SHA:refs/heads/issue/123`.
    If the push fails or the result is ambiguous, inspect the branch before
    retrying. Never push to main.
+
+### GitHub signing through local `gh`
+
+If the Mac session cannot use a local signer, it can ask GitHub to create and
+sign the commit through GraphQL. Use the existing local `gh` login only when
+the owner has authorized that identity to publish to `clemarc/fava`. Check the
+authenticated login and repository access before any write. Clear the token
+overrides so the command uses the existing GitHub.com login.
+
+```sh
+GH_DEBUG= GH_TOKEN= GITHUB_TOKEN= gh api graphql --hostname github.com \
+  -f query='query { viewer { login } repository(owner:"clemarc", name:"fava") { nameWithOwner viewerPermission } }'
+```
+
+Use the same [request builder](#prepare-the-exact-commit) and
+[GraphQL publication checks](#create-and-verify-the-commit) as Cloud.
+Submit the prepared request with the local login:
+
+```sh
+GH_DEBUG= GH_TOKEN= GITHUB_TOKEN= gh api graphql --hostname github.com \
+  --input /tmp/fava-commit-request.json > /tmp/fava-commit-response.json
+```
+
+GitHub supplies the signature. Keep credentials in their configured stores.
+If neither local signing nor this authorized login is available, use the
+owner handoff below.
 
 ### Verify on GitHub
 
@@ -215,7 +242,8 @@ mode rejection, empty requests, and protection of an existing request file.
 
 The branch must already exist. Create a new branch from the inspected parent
 using an authorized GitHub branch tool/API before submitting the mutation.
-Then execute the reviewed request:
+On Cloud, execute the reviewed request with the protected binding. On a Mac,
+use the [local `gh` invocation](#github-signing-through-local-gh).
 
 ```sh
 GH_DEBUG= GH_TOKEN="$FAVA_GITHUB_API_TOKEN" gh api graphql \
