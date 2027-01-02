@@ -1,17 +1,16 @@
 > After 4.0.0 adoption, [issue delivery](issue-delivery.md) replaces milestone, tracker and product trailer instructions. Keep signing, CI, independent review and human merge controls.
 
-# Verified GitHub commits from Codex Cloud
+# Verified GitHub commits from Codex Cloud and local Mac
 
 Fava requires verified commit signatures. Codex Cloud must publish commits with
-GitHub's GraphQL `createCommitOnBranch` mutation, rather than publishing unsigned
-local commits. GitHub creates and signs the commit server-side where supported;
-no personal SSH/GPG private signing key is supplied to the worker.
+GitHub's GraphQL `createCommitOnBranch` mutation. GitHub creates and signs the
+commit server-side where supported. Keep personal signing keys on the Mac.
 
 This rule covers process maintenance and feature work, including the existing
-Spec Kit Git extension's auto-commit hooks. Preserve the constitution's applicable
-`Spec:`, `Task:`, and `Implements:` trailers; the API message accepts a headline
-and body. Local developers may continue using their own verified signing keys.
-Do not weaken branch protection or merge automatically.
+Spec Kit Git extension's auto-commit hooks. Use the applicable trailer from
+[issue delivery](issue-delivery.md) or the
+[governance commit rules](ci-and-agent-verification.md#commit-messages).
+Keep branch protection and owner-only merge in effect.
 
 The [GitHub API reference](https://docs.github.com/en/graphql/reference/commits#createcommitonbranch)
 documents signing and authorship. The author comes from the authenticated
@@ -20,6 +19,132 @@ GitHub's signature attests to the API-created commit, rather than being a
 signature made with the user's personal private key. Ordinary `git push`, the
 REST Git Database API, and generic file-update APIs must not be assumed to sign
 commits. Check the actual signature every time.
+
+## Local Mac signing
+
+### One-time setup
+
+The owner registers the public key with their GitHub account and configures Git
+in the Fava checkout. Use an email verified by GitHub. For GPG, use an email
+associated with the signing key as well. Follow
+[GitHub's Mac signing setup](https://docs.github.com/en/authentication/managing-commit-signature-verification/telling-git-about-your-signing-key)
+for key registration and passphrase prompts. Keep private keys in their
+existing owner-controlled storage and use the normal Mac signer or agent.
+
+Choose one signing format. For SSH, register the public key as a **Signing Key**
+in GitHub, even if it is already registered for authentication. Point Git at
+the public key file and make its matching private key available through the
+configured SSH agent.
+
+```sh
+git config --local gpg.format ssh
+git config --local user.signingkey /path/to/signing-key.pub
+```
+
+For GPG, register the public GPG key in GitHub and select its fingerprint.
+Make sure the local GPG agent and passphrase prompt work in the session that
+will sign.
+
+```sh
+git config --local gpg.format openpgp
+git config --local user.signingkey YOUR_GPG_FINGERPRINT
+```
+
+The signing key signs Git commit objects. Pushing uses the owner's authorized
+Git transport. The separate
+[Mac CI GitHub App](mac-native-verification.md) credential publishes simulator
+check evidence. Keep it with the Mac publisher.
+
+### Sign and publish
+
+1. Start from inspected current main on the dedicated issue or governance branch.
+   For a follow-up commit, use the inspected published head as the parent.
+   Confirm the destination branch is absent for a first push or points to that
+   parent for a follow-up. Stop on an unexpected remote head.
+2. Stage only the reviewed paths. Inspect `git diff --cached` and run
+   `git diff --cached --check`. Record the expected parent with
+   `git rev-parse HEAD`, the complete expected tree with `git write-tree`, and the
+   exact conventional commit message in a file outside the checkout. Use the
+   terminal `Issue: #123` trailer for a product issue or the applicable
+   `SDD-Type:` trailer for governance. Run the
+   [staged message check](ci-and-agent-verification.md#local-checks-and-spec-kit)
+   before signing.
+3. Run `git commit -S --cleanup=verbatim -F /path/to/message.txt`. If the signer
+   is unavailable, use the local `gh` fallback or the owner handoff below.
+   Before pushing, check the actual
+   signer with `git verify-commit HEAD` and compare the commit's identity,
+   parent, message and tree with the recorded intent. SSH verification needs
+   a trusted `gpg.ssh.allowedSignersFile` outside the checkout mapping the
+   signer to its public key. Stop if the checks fail.
+4. Push the checked SHA with a normal non-forced push to the inspected branch
+   on `origin`, for example `git push origin SIGNED_SHA:refs/heads/issue/123`.
+   If the push fails or the result is ambiguous, inspect the branch before
+   retrying. Never push to main.
+
+### GitHub signing through local `gh`
+
+If the Mac session cannot use a local signer, it can ask GitHub to create and
+sign the commit through GraphQL. Use the existing local `gh` login only when
+the owner has authorized that identity to publish to `clemarc/fava`. Check the
+authenticated login and repository access before any write. Clear the token
+overrides so the command uses the existing GitHub.com login.
+
+```sh
+GH_DEBUG= GH_TOKEN= GITHUB_TOKEN= gh api graphql --hostname github.com \
+  -f query='query { viewer { login } repository(owner:"clemarc", name:"fava") { nameWithOwner viewerPermission } }'
+```
+
+Use the same [request builder](#prepare-the-exact-commit) and
+[GraphQL publication checks](#create-and-verify-the-commit) as Cloud.
+Submit the prepared request with the local login:
+
+```sh
+GH_DEBUG= GH_TOKEN= GITHUB_TOKEN= gh api graphql --hostname github.com \
+  --input /tmp/fava-commit-request.json > /tmp/fava-commit-response.json
+```
+
+GitHub supplies the signature. Keep credentials in their configured stores.
+If neither local signing nor this authorized login is available, use the
+owner handoff below.
+
+### Verify on GitHub
+
+Fetch the published branch and confirm the remote tip equals the intended SHA.
+List all commits introduced relative to the inspected target with
+`git rev-list --reverse TARGET_SHA..PUBLISHED_SHA`. For **each** SHA, check GitHub's
+[commit verification](https://docs.github.com/en/rest/commits/commits#get-a-commit).
+The commit must show **Verified**, with REST `verified: true` and
+`reason: valid`. Use a read-capable GitHub login and request only the fields
+needed for the check.
+
+```sh
+gh api repos/clemarc/fava/commits/COMMIT_SHA --jq \
+  '{sha, author: .author.login, committer: .committer.login,
+    parents: [.parents[].sha], tree: .commit.tree.sha, message: .commit.message,
+    verified: .commit.verification.verified, reason: .commit.verification.reason}'
+```
+
+Match each commit's identity, parent, message and tree to the reviewed intent.
+Use the fetched object's full tree SHA and the recorded index tree for a newly
+signed commit. For earlier commits on a follow-up, compare against the retained
+verification evidence. If any check fails or is unavailable, stop before PR
+creation or further PR checks and reconcile the discrepancy. Refresh CI and
+independent review when the head or target changes.
+
+### Owner handoff when signing is unavailable
+
+Leave the reviewed changes staged on the dedicated local branch. Give the owner
+the worktree path, branch, full expected parent and tree SHAs, the staged diff
+(`git diff --cached --binary --full-index`), the exact message file with trailer,
+and the checks already run. Keep the diff and message outside the repository
+if exporting them. Share no key or token.
+
+The owner can use the same worktree and index. In another checkout, use the
+same branch and expected parent with a clean index and apply the supplied patch
+with `git apply --index /path/to/staged.patch`. Confirm the resulting
+`git write-tree` matches the handoff. Follow the sign and publish steps above and
+return the published branch and full SHA. Resume by fetching it and completing
+the GitHub verification before continuing with CI and independent review.
 
 ## Cloud authentication and access
 
@@ -117,7 +242,8 @@ mode rejection, empty requests, and protection of an existing request file.
 
 The branch must already exist. Create a new branch from the inspected parent
 using an authorized GitHub branch tool/API before submitting the mutation.
-Then execute the reviewed request:
+On Cloud, execute the reviewed request with the protected binding. On a Mac,
+use the [local `gh` invocation](#github-signing-through-local-gh).
 
 ```sh
 GH_DEBUG= GH_TOKEN="$FAVA_GITHUB_API_TOKEN" gh api graphql \

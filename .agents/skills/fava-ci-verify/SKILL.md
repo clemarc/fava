@@ -1,6 +1,6 @@
 ---
 name: fava-ci-verify
-description: Verify and deliver a scoped Fava change from Codex Cloud through signed GitHub commits, a pull request and the latest applicable CI checks, with lifecycle-specific destinations and no main merge.
+description: Verify and deliver scoped Fava changes from Codex Cloud or a local Mac through signed commits, a pull request and current CI, with owner-only merge.
 ---
 
 For issue PRs follow `docs/process/issue-delivery.md` and `AGENTS.md`. Verify the approved issue, complete diff, signed history, current CI, independent review and device results. The lifecycle and mapping instructions below apply only to historical SDD work. Keep shared safety checks. Owner merges need no trailer or prepared message; see `docs/process/ci-and-agent-verification.md`. No Linear operations.
@@ -37,16 +37,23 @@ invent missing feature artifacts or validation evidence.
    acceptance. Use synthetic workouts exclusively.
 4. Stage exactly the reviewed changes, inspect the staged diff, and prepare a
    message with valid Spec/Task/Implements trailers or an explicit SDD-Type
-   exception. Follow `docs/process/github-cloud-commits.md` and the existing
-   `tools/github/prepare-commit.py` builder. Never target main. Create a dedicated
-   branch from the inspected parent via an authorized GitHub API if needed.
-   Query its current head and supply expectedHeadOid. Stop and reconcile an
-   expected-head mismatch. Never publish unsigned local/REST fallback commits.
-5. Submit createCommitOnBranch using existing authorized cloud credentials.
-   Reject API errors. Inspect ambiguous responses before retrying. Verify the
-   returned SHA is the branch head, parent/message/tree equal the intended
-   change, and GitHub GraphQL/REST signature state is valid/Verified. Record the
-   actual authenticated authorship. Do not claim signing when verification fails.
+   exception. For current issue delivery use its `Issue:` trailer. Follow
+   `docs/process/github-cloud-commits.md` for signed publication on a dedicated
+   branch.
+   - **Codex Cloud** uses `tools/github/prepare-commit.py` and the protected
+     Cloud binding for GitHub GraphQL `createCommitOnBranch`. Use the inspected
+     parent as `expectedHeadOid`. Inspect an ambiguous result or parent mismatch
+     before retrying.
+   - **Local Mac** uses an authorized SSH or GPG signer. If the signer is
+     unavailable, use an authorized local `gh` login with the same GraphQL
+     mutation. If neither path is available, preserve the index and give the
+     owner the branch, staged diff and exact message, including its trailer.
+     Resume after the owner signs and publishes. The Mac CI GitHub App
+     credential publishes check evidence.
+5. Before PR checks, verify the remote branch head and every introduced commit.
+   Confirm authored identity, expected parent, message, complete tree and GitHub
+   Verified status. Commits created through GraphQL also require valid GitHub
+   signing in the mutation response. Stop if verification fails.
 6. Resolve the lifecycle destination before publication: roadmap/specification,
    governance and final milestone → main; preparation/task/checkpoint → registered
    milestone branch. Use `docs/process/sdd-v2.md` and the shared milestone resolver.
@@ -71,7 +78,7 @@ invent missing feature artifacts or validation evidence.
    native skip. Read failing steps/logs and relevant artifacts; never rely on an
    older green SHA or a skipped job as native test evidence.
 8. On failure, diagnose actual logs, make a scoped fix, rerun applicable local
-   checks, publish another verified GraphQL commit on the same branch, verify
+   checks, publish another signed commit through the same environment's path, verify
    the new SHA and monitor its CI. Allow at most **three automatic correction
    cycles** per PR across resumptions; after that use
    `.specify/templates/escalation-template.md` to report linked findings, impact,
